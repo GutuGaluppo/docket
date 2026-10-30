@@ -629,6 +629,118 @@ export const aiUsageLedger = pgTable(
   ],
 );
 
+/**
+ * Interview practice (P4.2).
+ *
+ * A plan belongs to one application and is tied to the fingerprints of the CV
+ * and the advert it was made from, so it can say when it has gone stale instead
+ * of quietly describing documents that changed. A session is one sitting; its
+ * questions carry the answer key, which is read only by the server and never
+ * sent to a browser. An answer is the person's own words and is private: it
+ * never edits the CV, and it goes with the account when the account goes.
+ */
+export const interviewPlans = pgTable(
+  "interview_plans",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    resumeFingerprint: text("resume_fingerprint").notNull(),
+    jobFingerprint: text("job_fingerprint").notNull(),
+    /** `active` | `stale` | `archived`. */
+    status: text("status").notNull().default("active"),
+    /** Requirement ids and the action chosen for each. No CV text, no advert text. */
+    content: jsonb("content").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("interview_plans_user_app_idx").on(t.userId, t.applicationId, t.createdAt.desc())],
+);
+
+export const interviewSessions = pgTable(
+  "interview_sessions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    planId: text("plan_id")
+      .notNull()
+      .references(() => interviewPlans.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** `quiz` | `mock`. */
+    mode: text("mode").notNull(),
+    /** `not_started` | `in_progress` | `completed` | `expired`. */
+    status: text("status").notNull().default("not_started"),
+    /** A retry of the same request returns this session instead of making another. */
+    idempotencyKey: text("idempotency_key").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("interview_sessions_idem_idx").on(t.userId, t.idempotencyKey),
+    index("interview_sessions_plan_idx").on(t.planId),
+  ],
+);
+
+export const interviewQuestions = pgTable(
+  "interview_questions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => interviewSessions.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    /** `single_select` | `multi_select` | `true_false` | `open`. */
+    kind: text("kind").notNull(),
+    requirementRef: text("requirement_ref"),
+    prompt: text("prompt").notNull(),
+    /** What the browser may see: option ids and labels only. */
+    options: jsonb("options"),
+    /** Server only. Never selected by a query that feeds the browser. */
+    answerKey: jsonb("answer_key"),
+    /** Server only until the question is answered. */
+    explanation: text("explanation"),
+    rubric: jsonb("rubric"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("interview_questions_pos_idx").on(t.sessionId, t.position)],
+);
+
+export const interviewAnswers = pgTable(
+  "interview_answers",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    questionId: text("question_id")
+      .notNull()
+      .references(() => interviewQuestions.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The person's own response: option ids, or their own words. Private. */
+    response: jsonb("response").notNull(),
+    evaluation: jsonb("evaluation"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  // One answer per question: a second submit finds the first instead of adding to it.
+  (t) => [uniqueIndex("interview_answers_question_idx").on(t.questionId)],
+);
+
 /* --------------------------------------------------------------------------- */
 
 export const usersRelations = relations(users, ({ many, one }) => ({

@@ -8,6 +8,9 @@ import {
   applicationTags,
   resumeAnalyses,
   resumeImports,
+  interviewAnswers,
+  interviewQuestions,
+  interviewSessions,
   resumeChanges,
   resumeRevisions,
   resumes,
@@ -43,6 +46,25 @@ export type AccountExport = {
    * on an account that never opened the section — a key that is always there
    * suggests the product holds a CV for everyone, and it does not.
    */
+  /**
+   * Interview practice: every sitting, its questions, and the person's own
+   * answers with how they were marked. The answer key is not included, because
+   * it belongs to the question and not to the person.
+   */
+  practice?: Array<{
+    mode: string;
+    status: string;
+    startedAt: string | null;
+    completedAt: string | null;
+    questions: Array<{
+      position: number;
+      prompt: string;
+      options: unknown;
+      response: unknown;
+      evaluation: unknown;
+      submittedAt: string | null;
+    }>;
+  }>;
   cv?: {
     title: string;
     /** The document as it currently reads. */
@@ -207,6 +229,52 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
         .orderBy(asc(resumeImports.createdAt))
     : [];
 
+  const sessions = await db
+    .select({
+      id: interviewSessions.id,
+      mode: interviewSessions.mode,
+      status: interviewSessions.status,
+      startedAt: interviewSessions.startedAt,
+      completedAt: interviewSessions.completedAt,
+    })
+    .from(interviewSessions)
+    .where(scope.owned(interviewSessions.userId))
+    .orderBy(asc(interviewSessions.createdAt));
+
+  const practiceRows = sessions.length
+    ? await db
+        .select({
+          sessionId: interviewQuestions.sessionId,
+          position: interviewQuestions.position,
+          prompt: interviewQuestions.prompt,
+          options: interviewQuestions.options,
+          response: interviewAnswers.response,
+          evaluation: interviewAnswers.evaluation,
+          submittedAt: interviewAnswers.submittedAt,
+        })
+        .from(interviewQuestions)
+        .leftJoin(interviewAnswers, eq(interviewAnswers.questionId, interviewQuestions.id))
+        .where(scope.owned(interviewQuestions.userId))
+        .orderBy(asc(interviewQuestions.sessionId), asc(interviewQuestions.position))
+    : [];
+
+  const practice = sessions.map((session) => ({
+    mode: session.mode,
+    status: session.status,
+    startedAt: session.startedAt?.toISOString() ?? null,
+    completedAt: session.completedAt?.toISOString() ?? null,
+    questions: practiceRows
+      .filter((row) => row.sessionId === session.id)
+      .map((row) => ({
+        position: row.position,
+        prompt: row.prompt,
+        options: row.options,
+        response: row.response ?? null,
+        evaluation: row.evaluation ?? null,
+        submittedAt: row.submittedAt?.toISOString() ?? null,
+      })),
+  }));
+
   return {
     exportedAt: new Date().toISOString(),
     account: {
@@ -222,6 +290,7 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
       history: row.history ?? [],
       tags: row.tags ?? [],
     })),
+    ...(practice.length > 0 ? { practice } : {}),
     ...(cv
       ? {
           cv: {
