@@ -9,7 +9,9 @@ import {
   listApplicationRevisions,
 } from "@/server/db/queries/resumes";
 
+import { confirmedFacts } from "@/lib/resume/provenance";
 import { AttachCvButton } from "./AttachCvButton";
+import { PreparationHub } from "./PreparationHub";
 import { PromoteRevisionButton } from "./PromoteRevisionButton";
 
 /**
@@ -52,108 +54,119 @@ export async function JobIntelligence({
 
   if (view.state === "no-advert") return null;
 
+  const hub =
+    view.state === "ready" ? (
+      <PreparationHub
+        assessments={view.groups.flatMap((g) => g.assessments)}
+        confirmedClaims={resume ? confirmedFacts(provenance, resume.content).size : 0}
+      />
+    ) : null;
+
   return (
-    <section className="sheet-block" aria-labelledby={`intel-${entryId}`}>
-      <h2 id={`intel-${entryId}`} className="eyebrow sheet-block-title">
-        What the advert asks for
-      </h2>
+    <>
+      <section className="sheet-block" aria-labelledby={`intel-${entryId}`}>
+        <h2 id={`intel-${entryId}`} className="eyebrow sheet-block-title">
+          What the advert asks for
+        </h2>
 
-      {view.state === "error" && (
-        <p className="text-sm text-muted">This advert could not be read. Nothing was changed.</p>
-      )}
+        {view.state === "error" && (
+          <p className="text-sm text-muted">This advert could not be read. Nothing was changed.</p>
+        )}
 
-      {view.state === "no-requirements" && (
-        <p className="text-sm text-muted">
-          No requirements stood out in this advert, so there is nothing to compare your CV with.
-        </p>
-      )}
-
-      {(view.state === "no-cv" || view.state === "ready") && (
-        <>
-          <p className="intel-summary">
-            {view.state === "ready" ? (
-              view.summary
-            ) : (
-              <>
-                Your CV has nothing in it yet, so these are not compared.{" "}
-                <Link href="/cv" className="border-b border-stamp text-ink">
-                  Add your CV
-                </Link>
-              </>
-            )}
+        {view.state === "no-requirements" && (
+          <p className="text-sm text-muted">
+            No requirements stood out in this advert, so there is nothing to compare your CV with.
           </p>
+        )}
 
-          {view.groups.map((group) => (
-            <div key={group.importance} className="intel-group">
-              <h3 className="sheet-fact-label">{group.label}</h3>
-              <ul className="intel-list">
-                {group.assessments.map((a) => (
-                  <li key={a.requirementId} className="intel-item" data-verdict={a.verdict}>
-                    <p className="intel-name">
-                      <span aria-hidden="true" className="intel-mark">
-                        {view.state === "ready" ? MARK[a.verdict] : "–"}
-                      </span>
-                      <span>{a.name}</span>
-                      {view.state === "ready" && (
-                        <span className="intel-verdict">{VERDICT_LABELS[a.verdict]}</span>
-                      )}
-                    </p>
-                    <p className="intel-excerpt">“{a.excerpt}”</p>
-                    {view.state === "ready" && a.evidence.length > 0 && (
-                      <ul className="intel-evidence">
-                        {a.evidence.map((line, index) => (
-                          <li key={`${line.key ?? "line"}-${index}`}>
-                            {line.text}
-                            {line.confirmed && (
-                              <span className="intel-confirmed"> · you confirmed this</span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {view.state === "ready" &&
-                      (a.verdict === "uncertain" || a.verdict === "not_evidenced") && (
-                        <p className="intel-note">{VERDICT_NOTES[a.verdict]}</p>
-                      )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        {(view.state === "no-cv" || view.state === "ready") && (
+          <>
+            <p className="intel-summary">
+              {view.state === "ready" ? (
+                view.summary
+              ) : (
+                <>
+                  Your CV has nothing in it yet, so these are not compared.{" "}
+                  <Link href="/cv" className="border-b border-stamp text-ink">
+                    Add your CV
+                  </Link>
+                </>
+              )}
+            </p>
 
-          {resume && (
-            <div className="intel-versions">
-              <AttachCvButton applicationId={entryId} />
-              {recorded.length > 0 && (
-                <ul className="intel-evidence" aria-label="Recorded versions">
-                  {recorded.map((version) => (
-                    <li key={version.id}>
-                      Recorded {formatDate(version.createdAt)}
-                      {version.resumeId !== resume.id && " (a different CV)"}
-                      {" · "}
-                      <a className="link-quiet" href={`/cv/export?revision=${version.id}`}>
-                        Download PDF
-                      </a>
-                      {version.resumeId === resume.id && (
-                        <>
-                          {" · "}
-                          <PromoteRevisionButton revisionId={version.id} />
-                        </>
+            {view.groups.map((group) => (
+              <div key={group.importance} className="intel-group">
+                <h3 className="sheet-fact-label">{group.label}</h3>
+                <ul className="intel-list">
+                  {group.assessments.map((a) => (
+                    <li key={a.requirementId} className="intel-item" data-verdict={a.verdict}>
+                      <p className="intel-name">
+                        <span aria-hidden="true" className="intel-mark">
+                          {view.state === "ready" ? MARK[a.verdict] : "–"}
+                        </span>
+                        <span>{a.name}</span>
+                        {view.state === "ready" && (
+                          <span className="intel-verdict">{VERDICT_LABELS[a.verdict]}</span>
+                        )}
+                      </p>
+                      <p className="intel-excerpt">“{a.excerpt}”</p>
+                      {view.state === "ready" && a.evidence.length > 0 && (
+                        <ul className="intel-evidence">
+                          {a.evidence.map((line, index) => (
+                            <li key={`${line.key ?? "line"}-${index}`}>
+                              {line.text}
+                              {line.confirmed && (
+                                <span className="intel-confirmed"> · you confirmed this</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
                       )}
+                      {view.state === "ready" &&
+                        (a.verdict === "uncertain" || a.verdict === "not_evidenced") && (
+                          <p className="intel-note">{VERDICT_NOTES[a.verdict]}</p>
+                        )}
                     </li>
                   ))}
                 </ul>
-              )}
-            </div>
-          )}
+              </div>
+            ))}
 
-          <p className="intel-foot">
-            Read by rules, no AI used. This compares two documents; it does not say how an employer
-            will respond.
-          </p>
-        </>
-      )}
-    </section>
+            {resume && (
+              <div className="intel-versions">
+                <AttachCvButton applicationId={entryId} />
+                {recorded.length > 0 && (
+                  <ul className="intel-evidence" aria-label="Recorded versions">
+                    {recorded.map((version) => (
+                      <li key={version.id}>
+                        Recorded {formatDate(version.createdAt)}
+                        {version.resumeId !== resume.id && " (a different CV)"}
+                        {" · "}
+                        <a className="link-quiet" href={`/cv/export?revision=${version.id}`}>
+                          Download PDF
+                        </a>
+                        {version.resumeId === resume.id && (
+                          <>
+                            {" · "}
+                            <PromoteRevisionButton revisionId={version.id} />
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            <p className="intel-foot">
+              Read by rules, no AI used. This compares two documents; it does not say how an
+              employer will respond.
+            </p>
+          </>
+        )}
+      </section>
+      {hub}
+    </>
   );
 }
 
