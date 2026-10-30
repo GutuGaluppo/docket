@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 
 import {
   answerKeySchema,
@@ -484,8 +484,6 @@ export async function countAnswers(scope: Scope, sessionId: string): Promise<num
     .select({ total: sql<number>`count(*)::int` })
     .from(interviewAnswers)
     .innerJoin(interviewQuestions, eq(interviewQuestions.id, interviewAnswers.questionId))
-    .where(
-      and(eq(interviewAnswers.userId, scope.userId), eq(interviewQuestions.sessionId, sessionId)),
-    );
+    .where(scope.owned(interviewAnswers.userId, eq(interviewQuestions.sessionId, sessionId)));
   return row?.total ?? 0;
 }
