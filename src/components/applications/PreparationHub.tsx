@@ -5,6 +5,7 @@ import {
   hubReadiness,
   type HubReadiness,
 } from "@/lib/interview/gaps";
+import { StartQuizButton } from "./StartQuizButton";
 import { VERDICT_LABELS, type RequirementAssessment } from "@/lib/tailoring/verdicts";
 
 /**
@@ -24,11 +25,16 @@ const STATE_NOTES: Record<HubReadiness["state"], string> = {
 };
 
 export function PreparationHub({
+  applicationId,
   assessments,
   confirmedClaims,
+  canQuiz,
 }: {
+  applicationId: string;
   assessments: RequirementAssessment[];
   confirmedClaims: number;
+  /** There are topics to ask about, and quizzes are available on this server. */
+  canQuiz: boolean;
 }) {
   const readiness = hubReadiness({ hasAdvert: true, hasCv: true, confirmedClaims });
   const gaps = buildGapCards(assessments);
@@ -95,6 +101,12 @@ export function PreparationHub({
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {canQuiz && (
+        <div className="intel-versions">
+          <StartQuizButton applicationId={applicationId} />
         </div>
       )}
 

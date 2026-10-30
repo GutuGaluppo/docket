@@ -116,6 +116,21 @@ export async function markPlanStale(scope: Scope, planId: string): Promise<boole
 
 /* -------------------------------------------------------------------------- */
 
+/** The session an idempotency key already made, if any. Checked before anything is spent. */
+export async function findSessionByKey(
+  scope: Scope,
+  idempotencyKey: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ id: interviewSessions.id })
+    .from(interviewSessions)
+    .where(
+      scope.owned(interviewSessions.userId, eq(interviewSessions.idempotencyKey, idempotencyKey)),
+    )
+    .limit(1);
+  return row?.id ?? null;
+}
+
 export type NewQuestion = {
   kind: QuestionKind;
   requirementRef?: string | null;

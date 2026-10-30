@@ -12,7 +12,7 @@
  * was in it.
  */
 
-export const USAGE_OPERATIONS = ["cv_analysis"] as const;
+export const USAGE_OPERATIONS = ["cv_analysis", "quiz_generation"] as const;
 export type UsageOperation = (typeof USAGE_OPERATIONS)[number];
 
 export const USAGE_STATUSES = ["reserved", "committed", "refunded"] as const;

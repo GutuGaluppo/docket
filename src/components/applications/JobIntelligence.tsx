@@ -11,6 +11,8 @@ import {
 
 import { confirmedFacts } from "@/lib/resume/provenance";
 import { AttachCvButton } from "./AttachCvButton";
+import { quizTopics } from "@/lib/interview/quiz";
+import { isModelConfigured } from "@/server/tailoring/model";
 import { PreparationHub } from "./PreparationHub";
 import { PromoteRevisionButton } from "./PromoteRevisionButton";
 
@@ -57,6 +59,10 @@ export async function JobIntelligence({
   const hub =
     view.state === "ready" ? (
       <PreparationHub
+        applicationId={entryId}
+        canQuiz={
+          isModelConfigured() && quizTopics(view.groups.flatMap((g) => g.assessments)).length > 0
+        }
         assessments={view.groups.flatMap((g) => g.assessments)}
         confirmedClaims={resume ? confirmedFacts(provenance, resume.content).size : 0}
       />

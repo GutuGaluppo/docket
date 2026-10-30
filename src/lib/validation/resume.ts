@@ -103,3 +103,17 @@ export const attachResumeSchema = z.object({
 
 export type CreateResumeInput = z.output<typeof createResumeSchema>;
 export type SaveResumeInput = z.output<typeof saveResumeSchema>;
+
+export const startQuizSchema = z.object({
+  applicationId: z.string().min(1).max(64),
+  /** A fresh value per click, so a double click or a retry makes one quiz. */
+  requestId: z.string().uuid(),
+});
+
+export const submitAnswerSchema = z.object({
+  sessionId: z.string().min(1).max(64),
+  questionId: z.string().min(1).max(64),
+  selected: z.array(z.string().min(1).max(16)).max(6),
+});
+
+export const sessionIdSchema = z.object({ sessionId: z.string().min(1).max(64) });
