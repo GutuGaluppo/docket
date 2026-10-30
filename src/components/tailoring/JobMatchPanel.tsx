@@ -1,12 +1,10 @@
 "use client";
 
-import {
-  DIMENSION_HINTS,
-  DIMENSION_LABELS,
-  DIMENSION_ORDER,
-  matchLabel,
-} from "@/lib/tailoring/score";
+import { useMemo } from "react";
+
+import { DIMENSION_HINTS, DIMENSION_LABELS, DIMENSION_ORDER } from "@/lib/tailoring/score";
 import type { JobMatchExplanation } from "@/lib/tailoring/types";
+import { assessRequirements, summarize, tallyVerdicts } from "@/lib/tailoring/verdicts";
 
 import { useTailoring } from "./TailoringProvider";
 
@@ -25,54 +23,74 @@ import { useTailoring } from "./TailoringProvider";
  */
 export function JobMatchPanel({ jobLabel }: { jobLabel?: string }) {
   const { state, runAnalysis, modelConfigured } = useTailoring();
-  const { jobMatch, status, lastDelta } = state;
+  const { jobMatch, status } = state;
 
-  const score = jobMatch?.overallScore ?? null;
-  const shown = score !== null && status !== "idle";
+  const shown = jobMatch !== null && status !== "idle";
+
+  // Verdicts, not a figure: what the advert asks for and whether the CV says it.
+  // Provenance is not loaded on the client, so no line is marked as confirmed
+  // here; the application page, which reads it on the server, does that.
+  const assessed = useMemo(
+    () =>
+      state.analysis
+        ? assessRequirements({
+            analysis: state.analysis.jobAnalysis,
+            coverage: state.analysis.coverage,
+            resume: state.resume,
+            provenance: {},
+          })
+        : [],
+    [state.analysis, state.resume],
+  );
+  const tally = tallyVerdicts(assessed);
 
   return (
     <section className="tl-card cv-match" aria-labelledby="job-match-heading">
       <div className="tl-score">
-        <ScoreRing value={shown ? score : null} />
         <div className="tl-score-body">
           <h2 id="job-match-heading" className="tl-card-title">
-            Job Match
+            What the advert asks for
           </h2>
-          <p className="tl-score-band">{shown ? matchLabel(score) : "Not read yet"}</p>
+          <p className="tl-score-band">{shown ? summarize(assessed) : "Not read yet"}</p>
           {jobLabel && <p className="tl-score-job">{jobLabel}</p>}
-          {lastDelta !== null && lastDelta !== 0 && shown && (
-            <span
-              className="cv-match-delta"
-              data-direction={lastDelta > 0 ? "up" : "down"}
-              aria-label={`${lastDelta > 0 ? "up" : "down"} ${Math.abs(lastDelta)} points since the last change`}
-            >
-              {lastDelta > 0 ? "↑ +" : "↓ "}
-              {lastDelta}
-            </span>
+          {shown && tally.total > 0 && (
+            <ul className="tl-verdict-tally">
+              <li>{tally.evidenced} evidenced</li>
+              <li>{tally.partially_evidenced} partly</li>
+              <li>{tally.not_evidenced} not evidenced</li>
+              <li>{tally.uncertain} unclear</li>
+            </ul>
           )}
         </div>
       </div>
 
       {status !== "idle" && (
-        <div className="cv-match-bars">
-          {DIMENSION_ORDER.map((dimension) => {
-            const value = jobMatch?.[dimension] ?? null;
-            return (
-              <div key={dimension} className="cv-bar" title={DIMENSION_HINTS[dimension]}>
-                <span className="cv-bar-label">{DIMENSION_LABELS[dimension]}</span>
-                <span className="cv-bar-track" aria-hidden="true">
-                  <span className="cv-bar-fill" style={{ width: `${value ?? 0}%` }} />
-                </span>
-                <span className="cv-bar-value">
-                  {value === null ? "—" : `${value}%`}
-                  {value === null && (
-                    <span className="sr-only">, nothing in the advert to measure</span>
-                  )}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        <details className="cv-why-figure">
+          <summary>Document coverage index (internal)</summary>
+          <p className="cv-match-caveat">
+            A working figure of {jobMatch?.overallScore ?? 0} out of 100 for how much of the advert
+            the document covers. It is not a chance of an answer, an interview or an offer.
+          </p>
+          <div className="cv-match-bars">
+            {DIMENSION_ORDER.map((dimension) => {
+              const value = jobMatch?.[dimension] ?? null;
+              return (
+                <div key={dimension} className="cv-bar" title={DIMENSION_HINTS[dimension]}>
+                  <span className="cv-bar-label">{DIMENSION_LABELS[dimension]}</span>
+                  <span className="cv-bar-track" aria-hidden="true">
+                    <span className="cv-bar-fill" style={{ width: `${value ?? 0}%` }} />
+                  </span>
+                  <span className="cv-bar-value">
+                    {value === null ? "—" : `${value}%`}
+                    {value === null && (
+                      <span className="sr-only">, nothing in the advert to measure</span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </details>
       )}
 
       <div className="cv-match-status" aria-live="polite">
@@ -128,38 +146,10 @@ export function JobMatchPanel({ jobLabel }: { jobLabel?: string }) {
       {state.analysis && <WhyThisFigure explanation={state.analysis.explanation} />}
 
       <p className="cv-match-caveat">
-        An estimate of how closely this CV answers this advert — not an ATS score, and not a
-        prediction.
+        A comparison of two documents. It is not an ATS score, and it says nothing about how an
+        employer will respond.
       </p>
     </section>
-  );
-}
-
-/**
- * The figure as a dial. The arc is decoration; the number inside it is the
- * figure, and it is the only part a screen reader is given.
- */
-function ScoreRing({ value }: { value: number | null }) {
-  const radius = 26;
-  const circumference = 2 * Math.PI * radius;
-  const fraction = value === null ? 0 : Math.max(0, Math.min(100, value)) / 100;
-  const band = value === null ? "none" : value >= 60 ? "high" : value >= 40 ? "mid" : "low";
-
-  return (
-    <div className="tl-ring" data-band={band}>
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <circle className="tl-ring-track" cx="32" cy="32" r={radius} />
-        <circle
-          className="tl-ring-fill"
-          cx="32"
-          cy="32"
-          r={radius}
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - fraction)}
-        />
-      </svg>
-      <span className="tl-ring-value">{value === null ? "—" : value}</span>
-    </div>
   );
 }
 

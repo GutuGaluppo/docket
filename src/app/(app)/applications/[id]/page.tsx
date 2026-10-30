@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { JobIntelligence } from "@/components/applications/JobIntelligence";
 import { CompanyLogo } from "@/components/docket/CompanyLogo";
 import { DeleteEntryButton } from "@/components/docket/DeleteEntryButton";
 import { PageTitleBeacon } from "@/components/shell/PageTitle";
@@ -102,6 +103,10 @@ async function Sheet({ id }: { id: string }) {
               </p>
             )}
           </Block>
+
+          {CV_ANALYSIS_ENABLED && (
+            <JobIntelligence entryId={entry.id} jobDescription={entry.jobDescription} />
+          )}
 
           {entry.notes && (
             <Block title="Notes">

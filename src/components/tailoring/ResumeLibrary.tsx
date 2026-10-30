@@ -190,7 +190,6 @@ function ResumeLibraryItem({
               {entry.latest.company
                 ? `${entry.latest.position ?? "a role"} at ${entry.latest.company}`
                 : "a pasted advert"}
-              {entry.latest.score !== null && ` · ${entry.latest.score}%`}
             </>
           )}
         </p>

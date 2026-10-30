@@ -3158,6 +3158,98 @@
     color: var(--accent);
   }
 
+  .tl-verdict-tally {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .intel-summary {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+
+  .intel-group + .intel-group {
+    margin-top: 16px;
+  }
+
+  .intel-list {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .intel-item {
+    border-left: 2px solid var(--rule);
+    padding-left: 12px;
+  }
+
+  .intel-item[data-verdict="evidenced"] {
+    border-left-color: var(--accent);
+  }
+
+  .intel-name {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .intel-mark {
+    font-family: var(--font-mono);
+    color: var(--muted);
+  }
+
+  .intel-verdict {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .intel-excerpt,
+  .intel-note,
+  .intel-foot {
+    margin: 4px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .intel-evidence {
+    margin: 6px 0 0;
+    padding-left: 16px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+
+  .intel-confirmed {
+    color: var(--muted);
+  }
+
+  .intel-foot {
+    margin-top: 16px;
+  }
+
   .sheet-facts {
     display: grid;
     gap: 14px;
