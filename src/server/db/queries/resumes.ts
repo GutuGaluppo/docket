@@ -1,8 +1,21 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { importResultSchema, type ResumeImportResult } from "@/lib/resume/import";
+import {
+  claimRecordSchema,
+  confirmClaim,
+  reconcile,
+  validateProvenance,
+  type ClaimOrigin,
+  type ProvenanceMap,
+  type SourceRef,
+} from "@/lib/resume/provenance";
+import { canonicalJson, newConfirmations, type RevisionKind } from "@/lib/resume/revision";
 import { parseResume, type Resume } from "@/lib/resume/schema";
 import { analysisSchema, resumeChangeSchema } from "@/lib/tailoring/schema";
 import type { ResumeChange, TailoringAnalysis } from "@/lib/tailoring/types";
@@ -12,6 +25,7 @@ import {
   resumeAnalyses,
   resumeChanges,
   resumeImports,
+  resumeRevisions,
   resumes,
   users,
 } from "@/server/db/schema";
@@ -737,4 +751,294 @@ export async function deleteImport(scope: Scope, id: string): Promise<boolean> {
     .returning({ id: resumeImports.id });
 
   return removed.length > 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Provenance and snapshots (ADR-001)                                          */
+/* -------------------------------------------------------------------------- */
+
+const provenanceMapSchema = z.record(z.string(), claimRecordSchema);
+
+/** Everything `validateProvenance` can say except what is only a warning about the CV's own words. */
+const BLOCKING_EXCEPTIONS = new Set(["contradiction"]);
+
+/** Reads a stored map back, treating one that no longer parses as empty. */
+function toProvenance(raw: unknown): ProvenanceMap {
+  const parsed = provenanceMapSchema.safeParse(raw);
+  return parsed.success ? parsed.data : {};
+}
+
+export async function getResumeProvenance(
+  scope: Scope,
+  resumeId: string,
+): Promise<ProvenanceMap | null> {
+  const [row] = await db
+    .select({ provenance: resumes.provenance })
+    .from(resumes)
+    .where(scope.owned(resumes.userId, eq(resumes.id, resumeId)))
+    .limit(1);
+
+  return row ? toProvenance(row.provenance) : null;
+}
+
+export type SaveProvenanceResult =
+  { ok: true } | { ok: false; reason: "not_found" | "invalid" | "forged_confirmation" };
+
+/**
+ * Stores a provenance map, after bringing it in line with the document.
+ *
+ * Nothing here can raise a record to `user_confirmed`: a confirmation that is
+ * not already stored, exactly as stored, is refused. New confirmations go
+ * through `confirmResumeClaim`, which runs on the server with the server's
+ * clock. Reconciling first means a confirmation whose text has changed since
+ * lapses instead of being saved as if it still held.
+ */
+export async function saveResumeProvenance(
+  scope: Scope,
+  resumeId: string,
+  incoming: unknown,
+): Promise<SaveProvenanceResult> {
+  const [row] = await db
+    .select({ content: resumes.content, provenance: resumes.provenance })
+    .from(resumes)
+    .where(scope.owned(resumes.userId, eq(resumes.id, resumeId)))
+    .limit(1);
+  const content = row ? parseResume(row.content) : null;
+  if (!row || !content) return { ok: false, reason: "not_found" };
+
+  const parsed = provenanceMapSchema.safeParse(incoming);
+  if (!parsed.success) return { ok: false, reason: "invalid" };
+
+  const { map } = reconcile(parsed.data, content);
+  if (newConfirmations(toProvenance(row.provenance), map).length > 0) {
+    return { ok: false, reason: "forged_confirmation" };
+  }
+  const blocking = validateProvenance(map, content).filter((i) => !BLOCKING_EXCEPTIONS.has(i.code));
+  if (blocking.length > 0) return { ok: false, reason: "invalid" };
+
+  const updated = await db
+    .update(resumes)
+    .set({ provenance: map })
+    .where(scope.owned(resumes.userId, eq(resumes.id, resumeId)))
+    .returning({ id: resumes.id });
+
+  return updated.length > 0 ? { ok: true } : { ok: false, reason: "not_found" };
+}
+
+/**
+ * The person vouches for one item. Reads the document from the database, so the
+ * text confirmed is the text stored, and stamps the confirmation with the
+ * server's clock.
+ */
+export async function confirmResumeClaim(
+  scope: Scope,
+  resumeId: string,
+  input: { key: string; origin: ClaimOrigin; source?: SourceRef },
+): Promise<
+  | { ok: true }
+  | { ok: false; reason: "not_found" | "unknown_element" | "empty" | "origin_mismatch" }
+> {
+  const [row] = await db
+    .select({ content: resumes.content, provenance: resumes.provenance })
+    .from(resumes)
+    .where(scope.owned(resumes.userId, eq(resumes.id, resumeId)))
+    .limit(1);
+  const content = row ? parseResume(row.content) : null;
+  if (!row || !content) return { ok: false, reason: "not_found" };
+
+  const result = confirmClaim(toProvenance(row.provenance), content, { ...input, now: new Date() });
+  if (!result.ok) return result;
+
+  await db
+    .update(resumes)
+    .set({ provenance: result.map })
+    .where(scope.owned(resumes.userId, eq(resumes.id, resumeId)));
+  return { ok: true };
+}
+
+export type RevisionRecord = {
+  id: string;
+  resumeId: string;
+  applicationId: string | null;
+  baseRevisionId: string | null;
+  kind: RevisionKind;
+  content: Resume;
+  provenance: ProvenanceMap;
+  contentHash: string;
+  createdAt: Date;
+};
+
+const REVISION_COLUMNS = {
+  id: resumeRevisions.id,
+  resumeId: resumeRevisions.resumeId,
+  applicationId: resumeRevisions.applicationId,
+  baseRevisionId: resumeRevisions.baseRevisionId,
+  kind: resumeRevisions.kind,
+  content: resumeRevisions.content,
+  provenance: resumeRevisions.provenance,
+  contentHash: resumeRevisions.contentHash,
+  createdAt: resumeRevisions.createdAt,
+} as const;
+
+function toRevision(row: {
+  id: string;
+  resumeId: string;
+  applicationId: string | null;
+  baseRevisionId: string | null;
+  kind: string;
+  content: unknown;
+  provenance: unknown;
+  contentHash: string;
+  createdAt: Date;
+}): RevisionRecord | null {
+  const content = parseResume(row.content);
+  if (!content || (row.kind !== "master" && row.kind !== "derived")) return null;
+  return { ...row, kind: row.kind, content, provenance: toProvenance(row.provenance) };
+}
+
+export type CreateRevisionResult =
+  | { ok: true; revision: RevisionRecord; created: boolean }
+  | {
+      ok: false;
+      reason:
+        | "not_found"
+        | "invalid_content"
+        | "invalid_provenance"
+        | "forged_confirmation"
+        | "master_mismatch"
+        | "application_not_found"
+        | "base_not_found";
+    };
+
+/**
+ * Freezes a CV as it is now.
+ *
+ * Everything the caller names is checked against the caller's own rows before
+ * anything is written: the document, the application and the base snapshot all
+ * have to be theirs. A `master` snapshot must equal the stored Master exactly —
+ * a snapshot cannot be used to smuggle different content in under that name —
+ * and its provenance cannot carry a confirmation the Master does not. Asking
+ * twice for the same content returns the snapshot that already exists.
+ *
+ * Never touches `resumes.content` or `resumes.original`.
+ */
+export async function createRevision(
+  scope: Scope,
+  input: {
+    resumeId: string;
+    kind: RevisionKind;
+    content: unknown;
+    provenance?: unknown;
+    applicationId?: string | null;
+    baseRevisionId?: string | null;
+  },
+): Promise<CreateRevisionResult> {
+  const [source] = await db
+    .select({ content: resumes.content, provenance: resumes.provenance })
+    .from(resumes)
+    .where(scope.owned(resumes.userId, eq(resumes.id, input.resumeId)))
+    .limit(1);
+  const master = source ? parseResume(source.content) : null;
+  if (!source || !master) return { ok: false, reason: "not_found" };
+
+  const content = parseResume(input.content);
+  if (!content) return { ok: false, reason: "invalid_content" };
+
+  const hash = createHash("sha256").update(canonicalJson(content)).digest("hex");
+  const masterHash = createHash("sha256").update(canonicalJson(master)).digest("hex");
+  if (input.kind === "master" && hash !== masterHash) {
+    return { ok: false, reason: "master_mismatch" };
+  }
+
+  const parsedProvenance = provenanceMapSchema.safeParse(input.provenance ?? {});
+  if (!parsedProvenance.success) return { ok: false, reason: "invalid_provenance" };
+  const { map } = reconcile(parsedProvenance.data, content);
+  if (newConfirmations(toProvenance(source.provenance), map).length > 0) {
+    return { ok: false, reason: "forged_confirmation" };
+  }
+  if (validateProvenance(map, content).some((i) => !BLOCKING_EXCEPTIONS.has(i.code))) {
+    return { ok: false, reason: "invalid_provenance" };
+  }
+
+  const applicationId = input.applicationId ?? null;
+  if (applicationId) {
+    const [owned] = await db
+      .select({ id: applications.id })
+      .from(applications)
+      .where(scope.owned(applications.userId, eq(applications.id, applicationId)))
+      .limit(1);
+    if (!owned) return { ok: false, reason: "application_not_found" };
+  }
+
+  const baseRevisionId = input.baseRevisionId ?? null;
+  if (baseRevisionId) {
+    const [base] = await db
+      .select({ id: resumeRevisions.id })
+      .from(resumeRevisions)
+      .where(
+        scope.owned(
+          resumeRevisions.userId,
+          eq(resumeRevisions.id, baseRevisionId),
+          eq(resumeRevisions.resumeId, input.resumeId),
+        ),
+      )
+      .limit(1);
+    if (!base) return { ok: false, reason: "base_not_found" };
+  }
+
+  const [existing] = await db
+    .select(REVISION_COLUMNS)
+    .from(resumeRevisions)
+    .where(
+      scope.owned(
+        resumeRevisions.userId,
+        eq(resumeRevisions.resumeId, input.resumeId),
+        eq(resumeRevisions.contentHash, hash),
+        eq(resumeRevisions.kind, input.kind),
+        applicationId
+          ? eq(resumeRevisions.applicationId, applicationId)
+          : isNull(resumeRevisions.applicationId),
+      ),
+    )
+    .limit(1);
+  const found = existing ? toRevision(existing) : null;
+  if (found) return { ok: true, revision: found, created: false };
+
+  const [row] = await db
+    .insert(resumeRevisions)
+    .values({
+      userId: scope.userId,
+      resumeId: input.resumeId,
+      baseRevisionId,
+      applicationId,
+      kind: input.kind,
+      content,
+      provenance: map,
+      contentHash: hash,
+    })
+    .returning(REVISION_COLUMNS);
+  const revision = row ? toRevision(row) : null;
+  return revision ? { ok: true, revision, created: true } : { ok: false, reason: "not_found" };
+}
+
+export async function getRevision(scope: Scope, id: string): Promise<RevisionRecord | null> {
+  const [row] = await db
+    .select(REVISION_COLUMNS)
+    .from(resumeRevisions)
+    .where(scope.owned(resumeRevisions.userId, eq(resumeRevisions.id, id)))
+    .limit(1);
+  return row ? toRevision(row) : null;
+}
+
+export async function listRevisions(scope: Scope, resumeId: string): Promise<RevisionRecord[]> {
+  const rows = await db
+    .select(REVISION_COLUMNS)
+    .from(resumeRevisions)
+    .where(scope.owned(resumeRevisions.userId, eq(resumeRevisions.resumeId, resumeId)))
+    .orderBy(desc(resumeRevisions.createdAt))
+    .limit(200);
+  return rows.flatMap((row) => {
+    const revision = toRevision(row);
+    return revision ? [revision] : [];
+  });
 }

@@ -371,6 +371,14 @@ export const resumes = pgTable(
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     content: jsonb("content").notNull(),
     original: jsonb("original").notNull(),
+    /**
+     * Who vouched for what: the `ProvenanceMap` of `lib/resume/provenance`,
+     * keyed by the addresses the document already carries. Beside the content
+     * rather than inside it, because `resumeSchema` drops fields it does not
+     * know. Empty for every document saved before this existed, which reads as
+     * "extracted, never confirmed".
+     */
+    provenance: jsonb("provenance").notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -512,6 +520,51 @@ export const resumeChanges = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("resume_changes_resume_created_idx").on(t.resumeId, t.createdAt.desc())],
+);
+
+/**
+ * A frozen copy of a CV, as it was at one moment.
+ *
+ * Never updated: a trigger in migration 0008 refuses any UPDATE, so a snapshot
+ * a document was sent from cannot drift afterwards. Deletes are allowed so that
+ * removing a CV or an account takes its snapshots with it — permanent deletion
+ * has to be permanent.
+ *
+ * `baseRevisionId` has no foreign key on purpose. Any referential action on it
+ * would either delete history or rewrite a row the trigger forbids rewriting;
+ * a pointer at a snapshot that cascaded away reads as "base unknown".
+ * `applicationId` goes null rather than taking the snapshot with it.
+ *
+ * `content` is a whole CV: it is never logged and never leaves the owner.
+ */
+export const resumeRevisions = pgTable(
+  "resume_revisions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    resumeId: text("resume_id")
+      .notNull()
+      .references(() => resumes.id, { onDelete: "cascade" }),
+    baseRevisionId: text("base_revision_id"),
+    applicationId: text("application_id").references(() => applications.id, {
+      onDelete: "set null",
+    }),
+    /** `master` is the document itself; `derived` was made for something else. */
+    kind: text("kind").notNull(),
+    content: jsonb("content").notNull(),
+    provenance: jsonb("provenance").notNull().default({}),
+    /** SHA-256 of the canonical content, computed on the server. */
+    contentHash: text("content_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("resume_revisions_resume_created_idx").on(t.userId, t.resumeId, t.createdAt.desc()),
+    index("resume_revisions_hash_idx").on(t.userId, t.contentHash),
+  ],
 );
 
 /* --------------------------------------------------------------------------- */
