@@ -5,6 +5,9 @@ import {
   hubReadiness,
   type HubReadiness,
 } from "@/lib/interview/gaps";
+import type { Route } from "next";
+import Link from "next/link";
+
 import { StartQuizButton } from "./StartQuizButton";
 import { VERDICT_LABELS, type RequirementAssessment } from "@/lib/tailoring/verdicts";
 
@@ -16,6 +19,13 @@ import { VERDICT_LABELS, type RequirementAssessment } from "@/lib/tailoring/verd
  * in words, and one thing to do. The advice is the same for someone who has the
  * experience and someone who does not, and it never suggests inventing any.
  */
+const SESSION_LABELS: Record<string, string> = {
+  not_started: "not started",
+  in_progress: "in progress",
+  completed: "finished",
+  expired: "expired",
+};
+
 const STATE_NOTES: Record<HubReadiness["state"], string> = {
   "missing-job": "Paste the advert to see where to prepare.",
   "missing-profile": "Add your CV to see where to prepare.",
@@ -29,12 +39,15 @@ export function PreparationHub({
   assessments,
   confirmedClaims,
   canQuiz,
+  sessions,
 }: {
   applicationId: string;
   assessments: RequirementAssessment[];
   confirmedClaims: number;
   /** There are topics to ask about, and quizzes are available on this server. */
   canQuiz: boolean;
+  /** Earlier quizzes for this application, newest first. */
+  sessions: Array<{ id: string; status: string; createdAt: string }>;
 }) {
   const readiness = hubReadiness({ hasAdvert: true, hasCv: true, confirmedClaims });
   const gaps = buildGapCards(assessments);
@@ -98,6 +111,26 @@ export function PreparationHub({
                   ))}
                 </ul>
                 <p className="intel-note">{card.guidance}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {sessions.length > 0 && (
+        <div className="intel-group">
+          <h3 className="sheet-fact-label">Earlier quizzes ({sessions.length})</h3>
+          <ul className="intel-evidence">
+            {sessions.map((session) => (
+              <li key={session.id}>
+                {session.createdAt} · {SESSION_LABELS[session.status] ?? session.status}
+                {" · "}
+                <Link
+                  className="link-quiet"
+                  href={`/applications/${applicationId}/practice/${session.id}` as Route}
+                >
+                  {session.status === "completed" ? "Review" : "Open"}
+                </Link>
               </li>
             ))}
           </ul>

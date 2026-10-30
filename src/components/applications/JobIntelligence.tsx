@@ -11,6 +11,7 @@ import {
 
 import { confirmedFacts } from "@/lib/resume/provenance";
 import { AttachCvButton } from "./AttachCvButton";
+import { getLatestPlan, listSessions } from "@/server/db/queries/training";
 import { quizTopics } from "@/lib/interview/quiz";
 import { isModelConfigured } from "@/server/tailoring/model";
 import { PreparationHub } from "./PreparationHub";
@@ -47,6 +48,8 @@ export async function JobIntelligence({
   const resume = await getResume(scope);
   const provenance = resume ? ((await getResumeProvenance(scope, resume.id)) ?? {}) : {};
   const recorded = await listApplicationRevisions(scope, entryId);
+  const plan = await getLatestPlan(scope, entryId);
+  const sessions = plan ? await listSessions(scope, plan.id) : [];
 
   const view = buildJobIntelligence({
     jobDescription,
@@ -65,6 +68,11 @@ export async function JobIntelligence({
         }
         assessments={view.groups.flatMap((g) => g.assessments)}
         confirmedClaims={resume ? confirmedFacts(provenance, resume.content).size : 0}
+        sessions={sessions.map((s) => ({
+          id: s.id,
+          status: s.status,
+          createdAt: s.createdAt.toISOString().slice(0, 10),
+        }))}
       />
     ) : null;
 
