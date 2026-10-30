@@ -8,6 +8,8 @@ import {
   applicationTags,
   resumeAnalyses,
   resumeImports,
+  resumeChanges,
+  resumeRevisions,
   resumes,
   stages,
   statusEvents,
@@ -48,6 +50,28 @@ export type AccountExport = {
     /** The document as it arrived, before any recommendation was applied. */
     original: unknown;
     updatedAt: string;
+    /**
+     * Who vouched for what: records keyed by the address of each claim in
+     * `content`. A claim without a record was read from a file or typed and has
+     * not been confirmed by the person.
+     */
+    provenance: unknown;
+    /** Snapshots of the CV, including the ones recorded against an application. */
+    versions: Array<{
+      id: string;
+      kind: string;
+      applicationId: string | null;
+      createdAt: string;
+      content: unknown;
+    }>;
+    /** Every change applied, including the ones taken back. */
+    changeHistory: Array<{
+      targetId: string;
+      previousValue: string;
+      nextValue: string;
+      appliedAt: string;
+      undoneAt: string | null;
+    }>;
     readings: Array<{
       analyzedAt: string;
       jobDescription: string;
@@ -122,6 +146,7 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
       title: resumes.title,
       content: resumes.content,
       original: resumes.original,
+      provenance: resumes.provenance,
       updatedAt: resumes.updatedAt,
       id: resumes.id,
     })
@@ -140,6 +165,34 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
         .from(resumeAnalyses)
         .where(scope.owned(resumeAnalyses.userId, eq(resumeAnalyses.resumeId, cv.id)))
         .orderBy(asc(resumeAnalyses.createdAt))
+    : [];
+
+  const versions = cv
+    ? await db
+        .select({
+          id: resumeRevisions.id,
+          kind: resumeRevisions.kind,
+          applicationId: resumeRevisions.applicationId,
+          createdAt: resumeRevisions.createdAt,
+          content: resumeRevisions.content,
+        })
+        .from(resumeRevisions)
+        .where(scope.owned(resumeRevisions.userId, eq(resumeRevisions.resumeId, cv.id)))
+        .orderBy(asc(resumeRevisions.createdAt))
+    : [];
+
+  const changes = cv
+    ? await db
+        .select({
+          targetId: resumeChanges.targetId,
+          previousValue: resumeChanges.previousValue,
+          nextValue: resumeChanges.nextValue,
+          appliedAt: resumeChanges.createdAt,
+          undoneAt: resumeChanges.undoneAt,
+        })
+        .from(resumeChanges)
+        .where(scope.owned(resumeChanges.userId, eq(resumeChanges.resumeId, cv.id)))
+        .orderBy(asc(resumeChanges.createdAt))
     : [];
 
   const imports = cv
@@ -176,6 +229,16 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
             content: cv.content,
             original: cv.original,
             updatedAt: cv.updatedAt.toISOString(),
+            provenance: cv.provenance,
+            versions: versions.map((version) => ({
+              ...version,
+              createdAt: version.createdAt.toISOString(),
+            })),
+            changeHistory: changes.map((change) => ({
+              ...change,
+              appliedAt: change.appliedAt.toISOString(),
+              undoneAt: change.undoneAt?.toISOString() ?? null,
+            })),
             readings: readings.map((reading) => ({
               analyzedAt: reading.analyzedAt.toISOString(),
               jobDescription: reading.jobDescription,

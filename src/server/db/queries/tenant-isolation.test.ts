@@ -396,6 +396,9 @@ describe.skipIf(!url)("the CV and its readings", () => {
     const mine = await exportAccount(holderScope);
     expect(mine.cv?.title).toBe("My CV");
     expect(mine.cv?.readings).toHaveLength(1);
+    expect(mine.cv?.provenance).toEqual({});
+    expect(Array.isArray(mine.cv?.versions)).toBe(true);
+    expect(mine.cv?.changeHistory.length).toBeGreaterThanOrEqual(1);
   });
 
   it("lets the owner undo their own change", async () => {
