@@ -130,6 +130,10 @@ export async function JobIntelligence({
                     <li key={version.id}>
                       Recorded {formatDate(version.createdAt)}
                       {version.resumeId !== resume.id && " (a different CV)"}
+                      {" · "}
+                      <a className="link-quiet" href={`/cv/export?revision=${version.id}`}>
+                        Download PDF
+                      </a>
                       {version.resumeId === resume.id && (
                         <>
                           {" · "}
