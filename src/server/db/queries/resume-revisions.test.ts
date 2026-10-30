@@ -7,7 +7,9 @@ import { resumeRevisions, resumes, users } from "@/server/db/schema";
 import { sampleResume } from "@/test/resume";
 import { createEntry, deleteEntry } from "./applications";
 import {
+  attachRevisionToApplication,
   confirmResumeClaim,
+  listApplicationRevisions,
   createRevision,
   createResume,
   getResumeById,
@@ -273,6 +275,49 @@ describe.skipIf(!url)("snapshots and provenance", () => {
       ok: false,
       reason: "not_found",
     });
+  });
+
+  it("records the CV against an application once, pointing at the Master snapshot", async () => {
+    const entry = await createEntry(ownerScope, entryInput("Attach Co"));
+    const master = await createRevision(ownerScope, {
+      resumeId,
+      kind: "master",
+      content: sampleResume(),
+    });
+    if (!master.ok) throw new Error(master.reason);
+    const before = await getResumeById(ownerScope, resumeId);
+
+    const first = await attachRevisionToApplication(ownerScope, {
+      resumeId,
+      applicationId: entry.id,
+    });
+    if (!first.ok) throw new Error(first.reason);
+    expect(first.created).toBe(true);
+    expect(first.revision.kind).toBe("derived");
+    expect(first.revision.applicationId).toBe(entry.id);
+    expect(first.revision.baseRevisionId).toBe(master.revision.id);
+
+    const again = await attachRevisionToApplication(ownerScope, {
+      resumeId,
+      applicationId: entry.id,
+    });
+    expect(again).toMatchObject({ ok: true, created: false });
+    expect(await listApplicationRevisions(ownerScope, entry.id)).toHaveLength(1);
+
+    expect((await getResumeById(ownerScope, resumeId))?.content).toEqual(before?.content);
+  });
+
+  it("does not record a CV against someone else's application, or show their versions", async () => {
+    expect(
+      await attachRevisionToApplication(ownerScope, { resumeId, applicationId: strangerEntryId }),
+    ).toEqual({ ok: false, reason: "application_not_found" });
+    expect(
+      await attachRevisionToApplication(strangerScope, {
+        resumeId,
+        applicationId: strangerEntryId,
+      }),
+    ).toEqual({ ok: false, reason: "not_found" });
+    expect(await listApplicationRevisions(ownerScope, strangerEntryId)).toEqual([]);
   });
 
   it("takes the snapshots with the CV when the CV is deleted", async () => {

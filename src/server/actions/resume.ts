@@ -21,6 +21,7 @@ import {
   resumeIdSchema,
   saveResumeSchema,
   suggestionStatusSchema,
+  attachResumeSchema,
   restoreRevisionSchema,
   undoChangeSchema,
 } from "@/lib/validation/resume";
@@ -41,6 +42,7 @@ import {
   recordChange,
   renameResume,
   replaceResumeDocument,
+  attachRevisionToApplication,
   createRevision,
   getResumeProvenance,
   saveResumeContent,
@@ -575,4 +577,39 @@ export async function restoreResumeRevision(input: unknown): Promise<RestoreRevi
 
   revalidatePath("/cv");
   return { ok: true, resume: restored.content };
+}
+
+export type AttachResumeResult = { ok: true; created: boolean } | ResumeError;
+
+/**
+ * Records the CV as it is now as the version used for one application. A
+ * snapshot, never a change: the working document is untouched, and asking twice
+ * with nothing changed records nothing twice.
+ */
+export async function attachResumeToApplication(input: unknown): Promise<AttachResumeResult> {
+  const scope = await scopeOrError();
+  if (isError(scope)) return scope;
+
+  const parsed = attachResumeSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That application could not be found." };
+
+  const resume = await getResume(scope);
+  if (!resume) return { ok: false, error: "There is no CV to record yet." };
+
+  const result = await attachRevisionToApplication(scope, {
+    resumeId: resume.id,
+    applicationId: parsed.data.applicationId,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.reason === "application_not_found"
+          ? "That application could not be found."
+          : "That version of the CV could not be recorded.",
+    };
+  }
+
+  revalidatePath(`/applications/${parsed.data.applicationId}`);
+  return { ok: true, created: result.created };
 }

@@ -1156,3 +1156,66 @@ export async function listChangeHistory(
     return parsed.success ? [{ ...(parsed.data as ResumeChange), undoneAt }] : [];
   });
 }
+
+/**
+ * Records the CV as it stands as the version used for one application.
+ *
+ * The snapshot is `derived`, tied to the application, and points at the latest
+ * Master snapshot of the same words when there is one, so it is clear what it
+ * was cut from. Asking again with nothing changed returns the same snapshot
+ * rather than a second copy. Nothing about the working document changes.
+ */
+export async function attachRevisionToApplication(
+  scope: Scope,
+  input: { resumeId: string; applicationId: string },
+): Promise<CreateRevisionResult> {
+  const [row] = await db
+    .select({ content: resumes.content, provenance: resumes.provenance })
+    .from(resumes)
+    .where(scope.owned(resumes.userId, eq(resumes.id, input.resumeId)))
+    .limit(1);
+  const content = row ? parseResume(row.content) : null;
+  if (!row || !content) return { ok: false, reason: "not_found" };
+
+  const hash = createHash("sha256").update(canonicalJson(content)).digest("hex");
+  const [base] = await db
+    .select({ id: resumeRevisions.id })
+    .from(resumeRevisions)
+    .where(
+      scope.owned(
+        resumeRevisions.userId,
+        eq(resumeRevisions.resumeId, input.resumeId),
+        eq(resumeRevisions.kind, "master"),
+        eq(resumeRevisions.contentHash, hash),
+      ),
+    )
+    .orderBy(desc(resumeRevisions.createdAt))
+    .limit(1);
+
+  return createRevision(scope, {
+    resumeId: input.resumeId,
+    kind: "derived",
+    content,
+    provenance: toProvenance(row.provenance),
+    applicationId: input.applicationId,
+    baseRevisionId: base?.id ?? null,
+  });
+}
+
+/** The versions of the CV recorded against one application, newest first. */
+export async function listApplicationRevisions(
+  scope: Scope,
+  applicationId: string,
+): Promise<Array<{ id: string; resumeId: string; createdAt: Date; contentHash: string }>> {
+  return db
+    .select({
+      id: resumeRevisions.id,
+      resumeId: resumeRevisions.resumeId,
+      createdAt: resumeRevisions.createdAt,
+      contentHash: resumeRevisions.contentHash,
+    })
+    .from(resumeRevisions)
+    .where(scope.owned(resumeRevisions.userId, eq(resumeRevisions.applicationId, applicationId)))
+    .orderBy(desc(resumeRevisions.createdAt))
+    .limit(50);
+}

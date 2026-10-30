@@ -3250,6 +3250,20 @@
     margin-top: 16px;
   }
 
+  .intel-versions {
+    margin-top: 16px;
+    border-top: 1px solid var(--rule);
+    padding-top: 12px;
+  }
+
+  .intel-attach {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    font-size: 13px;
+  }
+
   .sheet-facts {
     display: grid;
     gap: 14px;

@@ -3,7 +3,13 @@ import Link from "next/link";
 import { buildJobIntelligence } from "@/lib/tailoring/intelligence";
 import { VERDICT_LABELS, VERDICT_NOTES, type RequirementVerdict } from "@/lib/tailoring/verdicts";
 import { requireScope } from "@/server/auth/session";
-import { getResume, getResumeProvenance } from "@/server/db/queries/resumes";
+import {
+  getResume,
+  getResumeProvenance,
+  listApplicationRevisions,
+} from "@/server/db/queries/resumes";
+
+import { AttachCvButton } from "./AttachCvButton";
 
 /**
  * What this advert asks for, and what the CV says about each thing.
@@ -35,6 +41,7 @@ export async function JobIntelligence({
   const scope = await requireScope();
   const resume = await getResume(scope);
   const provenance = resume ? ((await getResumeProvenance(scope, resume.id)) ?? {}) : {};
+  const recorded = await listApplicationRevisions(scope, entryId);
 
   const view = buildJobIntelligence({
     jobDescription,
@@ -112,6 +119,19 @@ export async function JobIntelligence({
               </ul>
             </div>
           ))}
+
+          {resume && (
+            <div className="intel-versions">
+              <AttachCvButton applicationId={entryId} />
+              {recorded.length > 0 && (
+                <p className="intel-note">
+                  {recorded.length === 1
+                    ? "1 version of your CV is recorded for this application."
+                    : `${recorded.length} versions of your CV are recorded for this application.`}
+                </p>
+              )}
+            </div>
+          )}
 
           <p className="intel-foot">
             Read by rules, no AI used. This compares two documents; it does not say how an employer
