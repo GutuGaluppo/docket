@@ -164,12 +164,27 @@ export type ModelReading = z.output<typeof modelReadingSchema>;
 
 /* -------------------------------------------------------------------------- */
 
-const requirementSchema = modelRequirementSchema.extend({ id: z.string().min(1).max(64) });
+/**
+ * What is stored may carry more aliases than a model is allowed to send.
+ *
+ * The model's list is capped at 12 so one answer cannot flood the matcher. The
+ * local rules (`equivalences.ts`) legitimately produce up to sixteen for one
+ * term and more when a phrase names several, and a reading that failed to save
+ * because of that would be lost whole. The stored bound is still finite.
+ */
+const STORED_ALIASES = z.array(short(60)).max(40).default([]);
+
+const requirementSchema = modelRequirementSchema.extend({
+  id: z.string().min(1).max(64),
+  aliases: STORED_ALIASES,
+});
 
 export const jobAnalysisSchema = z.object({
   roleTitle: z.string().max(160).default(""),
   requirements: z.array(requirementSchema).default([]),
-  keywords: z.array(modelKeywordSchema.extend({ id: z.string().min(1).max(64) })).default([]),
+  keywords: z
+    .array(modelKeywordSchema.extend({ id: z.string().min(1).max(64), aliases: STORED_ALIASES }))
+    .default([]),
   inferredSeniority: z.string().max(60).default(""),
   domain: z.string().max(80).default(""),
 });

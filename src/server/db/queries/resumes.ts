@@ -846,10 +846,12 @@ export async function saveResumeProvenance(
   const parsed = provenanceMapSchema.safeParse(incoming);
   if (!parsed.success) return { ok: false, reason: "invalid" };
 
-  const { map } = reconcile(parsed.data, content);
-  if (newConfirmations(toProvenance(row.provenance), map).length > 0) {
+  // Judged as it arrived: reconciling first would quietly lower a forged
+  // confirmation and hide that anything was forged.
+  if (newConfirmations(toProvenance(row.provenance), parsed.data).length > 0) {
     return { ok: false, reason: "forged_confirmation" };
   }
+  const { map } = reconcile(parsed.data, content);
   const blocking = validateProvenance(map, content).filter((i) => !BLOCKING_EXCEPTIONS.has(i.code));
   if (blocking.length > 0) return { ok: false, reason: "invalid" };
 
@@ -989,10 +991,10 @@ export async function createRevision(
 
   const parsedProvenance = provenanceMapSchema.safeParse(input.provenance ?? {});
   if (!parsedProvenance.success) return { ok: false, reason: "invalid_provenance" };
-  const { map } = reconcile(parsedProvenance.data, content);
-  if (newConfirmations(toProvenance(source.provenance), map).length > 0) {
+  if (newConfirmations(toProvenance(source.provenance), parsedProvenance.data).length > 0) {
     return { ok: false, reason: "forged_confirmation" };
   }
+  const { map } = reconcile(parsedProvenance.data, content);
   if (validateProvenance(map, content).some((i) => !BLOCKING_EXCEPTIONS.has(i.code))) {
     return { ok: false, reason: "invalid_provenance" };
   }

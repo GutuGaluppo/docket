@@ -367,3 +367,24 @@ describe("which confirmations still hold", () => {
     expect(confirmedFacts(map, sampleResume()).size).toBe(0);
   });
 });
+
+describe("a record never loses its source", () => {
+  it("gives a confirmation with no import behind it a typed source", () => {
+    expect(confirmed()[BULLET]?.source).toEqual({ kind: "typed" });
+  });
+
+  it("keeps a map valid after a confirmation lapses, so it can still be saved", () => {
+    const resume = sampleResume();
+    const element = resumeElements(resume).find((e) => e.key === BULLET);
+    const edited = element!.write("Different words.");
+    const { map } = reconcile(confirmed(), edited);
+    expect(map[BULLET]?.state).toBe("source_extracted");
+    expect(map[BULLET]?.source).toBeDefined();
+    expect(validateProvenance(map, edited)).toEqual([]);
+  });
+
+  it("keeps a map valid after a confirmation is withdrawn", () => {
+    const map = withdrawConfirmation(confirmed(), BULLET);
+    expect(validateProvenance(map, sampleResume())).toEqual([]);
+  });
+});

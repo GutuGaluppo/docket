@@ -159,7 +159,9 @@ export function confirmClaim(
         key: input.key,
         origin: input.origin,
         state: "user_confirmed",
-        source: input.source ?? previous?.source,
+        // A claim with no import behind it was typed by the person; a record never
+        // loses its source, so lowering it later cannot leave it unexplained.
+        source: input.source ?? previous?.source ?? { kind: "typed" },
         confirmedAt: input.now.toISOString(),
         confirmedFingerprint: textFingerprint(element.text),
       }),
@@ -173,7 +175,7 @@ function unconfirmed(record: ClaimRecord): ClaimRecord {
     key: record.key,
     origin: record.origin,
     state: "source_extracted",
-    source: record.source,
+    source: record.source ?? { kind: "typed" },
   });
 }
 
