@@ -573,6 +573,62 @@ export const resumeRevisions = pgTable(
   ],
 );
 
+/**
+ * What each account has asked of the model, counted where it cannot be argued
+ * with.
+ *
+ * `ai_usage_counters` is the gate: one row per account, month and operation,
+ * raised by a single statement that refuses to pass the limit, so two requests
+ * arriving together cannot both take the last place. `ai_usage_ledger` is the
+ * record: one row per reservation, keyed by an idempotency key so a retry is not
+ * a second charge, with no document, advert or answer in it.
+ *
+ * The counter can only err upwards (a crash between its two steps leaves it one
+ * too high, never one too low); reconciling it from the ledger is P5.1.
+ */
+export const aiUsageCounters = pgTable(
+  "ai_usage_counters",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** UTC month, `2026-10`. */
+    period: text("period").notNull(),
+    operation: text("operation").notNull(),
+    used: integer("used").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.period, t.operation] })],
+);
+
+export const aiUsageLedger = pgTable(
+  "ai_usage_ledger",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    operation: text("operation").notNull(),
+    period: text("period").notNull(),
+    /** Unique across the table; minted on the server, never taken from a client. */
+    idempotencyKey: text("idempotency_key").notNull(),
+    /** `reserved` | `committed` | `refunded`. */
+    status: text("status").notNull().default("reserved"),
+    model: text("model"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    /** Estimated cost in micro-dollars (1 USD = 1,000,000). */
+    microUsd: integer("micro_usd"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("ai_usage_ledger_idempotency_idx").on(t.idempotencyKey),
+    index("ai_usage_ledger_user_period_idx").on(t.userId, t.period),
+  ],
+);
+
 /* --------------------------------------------------------------------------- */
 
 export const usersRelations = relations(users, ({ many, one }) => ({
