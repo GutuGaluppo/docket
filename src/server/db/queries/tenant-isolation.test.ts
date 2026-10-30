@@ -647,7 +647,10 @@ describe.skipIf(!url)("a library of CVs", () => {
   });
 
   it("clears the editor rather than opening another CV when the active one goes", async () => {
+    // Two spares, because by now the library holds only the tailored CV: with one
+    // left after the delete there would be nothing to choose between.
     const another = await createResume(ownerScope, { title: "Spare CV", content: sampleResume() });
+    await createResume(ownerScope, { title: "Second spare CV", content: sampleResume() });
     await setActiveResume(ownerScope, tailoredId);
 
     expect(await deleteResume(ownerScope, tailoredId)).toBe(true);
