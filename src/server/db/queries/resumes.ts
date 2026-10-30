@@ -256,9 +256,24 @@ export async function saveResumeContent(
     .update(resumes)
     .set({ content, updatedAt: new Date() })
     .where(scope.owned(resumes.userId, eq(resumes.id, id)))
-    .returning({ id: resumes.id });
+    .returning({ id: resumes.id, provenance: resumes.provenance });
 
-  return updated.length > 0;
+  const row = updated[0];
+  if (!row) return false;
+
+  // An edit can change the words a person vouched for. The confirmation lapses
+  // with the words, in the same request, instead of waiting for the next read.
+  const stored = toProvenance(row.provenance);
+  if (Object.keys(stored).length > 0) {
+    const { map, lapsed, removed } = reconcile(stored, content);
+    if (lapsed.length > 0 || removed.length > 0) {
+      await db
+        .update(resumes)
+        .set({ provenance: map })
+        .where(scope.owned(resumes.userId, eq(resumes.id, id)));
+    }
+  }
+  return true;
 }
 
 /**
@@ -278,7 +293,9 @@ export async function replaceResumeDocument(
 ): Promise<boolean> {
   const updated = await db
     .update(resumes)
-    .set({ content, original: content, updatedAt: new Date() })
+    // A replaced document is a different document: nothing said about the old
+    // one carries over.
+    .set({ content, original: content, provenance: {}, updatedAt: new Date() })
     .where(scope.owned(resumes.userId, eq(resumes.id, id)))
     .returning({ id: resumes.id });
 

@@ -312,3 +312,68 @@ export function validateProvenance(input: unknown, resume: Resume): ProvenanceIs
 
   return issues;
 }
+
+/**
+ * The keys a person can vouch for: the claims a CV makes about work, projects,
+ * study, skills and certifications. Names, dates and contact details are the
+ * document's furniture, not claims, and are not tracked.
+ */
+function isClaimKey(key: string): boolean {
+  const [section, , field] = key.split("/");
+  switch (section) {
+    case "experience":
+    case "projects":
+      return field === "bullets";
+    case "skills":
+      return key.split("/").length === 2;
+    case "education":
+      return field === "degree";
+    case "certifications":
+      return field === "name";
+    default:
+      return false;
+  }
+}
+
+/**
+ * What an import found, as provenance: every claim in the document, recorded as
+ * extracted from that import and confirmed by nobody. Confirming the import
+ * confirms that the reading matches the file; it does not vouch for what the
+ * file says, which stays the person's call, item by item.
+ */
+export function extractedProvenance(resume: Resume, importId: string): ProvenanceMap {
+  let map: ProvenanceMap = {};
+  for (const element of resumeElements(resume)) {
+    if (!isClaimKey(element.key) || !element.text.trim()) continue;
+    const origin = SECTION_ORIGINS[element.target.sectionId]?.[0];
+    if (!origin) continue;
+    map = recordExtracted(map, {
+      key: element.key,
+      origin,
+      source: { kind: "import", importId },
+    });
+  }
+  return map;
+}
+
+/**
+ * The keys whose confirmation still holds for this document: confirmed, and the
+ * text is the text that was confirmed. A consumer that wants facts asks here
+ * rather than reading `state`, because a confirmation can be stale between an
+ * edit and the next reconcile.
+ */
+export function confirmedFacts(map: ProvenanceMap, resume: Resume): Set<string> {
+  const texts = new Map(resumeElements(resume).map((e) => [e.key, e.text]));
+  const keys = new Set<string>();
+  for (const [key, record] of Object.entries(map)) {
+    const text = texts.get(key);
+    if (
+      record.state === "user_confirmed" &&
+      text !== undefined &&
+      record.confirmedFingerprint === textFingerprint(text)
+    ) {
+      keys.add(key);
+    }
+  }
+  return keys;
+}

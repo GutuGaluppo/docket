@@ -4,6 +4,8 @@ import { sampleResume } from "@/test/resume";
 
 import {
   confirmClaim,
+  confirmedFacts,
+  extractedProvenance,
   isUsableAsFact,
   recordExtracted,
   reconcile,
@@ -322,5 +324,46 @@ describe("the fingerprint", () => {
     expect(textFingerprint("Built it")).toBe(textFingerprint("Built it"));
     expect(textFingerprint("Built it")).not.toBe(textFingerprint("Built it."));
     expect(textFingerprint("")).toHaveLength(16);
+  });
+});
+
+describe("what an import records", () => {
+  it("records every claim as extracted from that import, and confirms none", () => {
+    const map = extractedProvenance(sampleResume(), "imp-9");
+    expect(Object.keys(map)).toContain(BULLET);
+    expect(Object.keys(map)).toContain("skills/skl-front");
+    expect(Object.keys(map)).toContain("education/edu-1/degree");
+    for (const record of Object.values(map)) {
+      expect(record.state).toBe("source_extracted");
+      expect(record.source).toEqual({ kind: "import", importId: "imp-9" });
+    }
+  });
+
+  it("does not track names, dates or contact details", () => {
+    const keys = Object.keys(extractedProvenance(sampleResume(), "imp-9"));
+    expect(keys.some((k) => k.startsWith("personal"))).toBe(false);
+    expect(keys.some((k) => k.endsWith("/startDate"))).toBe(false);
+  });
+
+  it("produces a map that validates against its own document", () => {
+    const resume = sampleResume();
+    expect(validateProvenance(extractedProvenance(resume, "imp-9"), resume)).toEqual([]);
+  });
+});
+
+describe("which confirmations still hold", () => {
+  it("includes a confirmation while the text is unchanged", () => {
+    expect([...confirmedFacts(confirmed(), sampleResume())]).toEqual([BULLET]);
+  });
+
+  it("drops one the moment the text changes, before any reconcile", () => {
+    const element = resumeElements(sampleResume()).find((e) => e.key === BULLET);
+    const edited = element!.write("Different words.");
+    expect(confirmedFacts(confirmed(), edited).size).toBe(0);
+  });
+
+  it("never counts an extracted record", () => {
+    const map = extractedProvenance(sampleResume(), "imp-9");
+    expect(confirmedFacts(map, sampleResume()).size).toBe(0);
   });
 });

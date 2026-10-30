@@ -1,5 +1,6 @@
 "use server";
 
+import { extractedProvenance } from "@/lib/resume/provenance";
 import { revalidatePath } from "next/cache";
 
 import { CV_ANALYSIS_ENABLED, CV_ANALYSIS_UNAVAILABLE } from "@/lib/features";
@@ -38,7 +39,9 @@ import {
   recordChange,
   renameResume,
   replaceResumeDocument,
+  createRevision,
   saveResumeContent,
+  saveResumeProvenance,
   setActiveResume,
   updateAnalysisResult,
 } from "@/server/db/queries/resumes";
@@ -303,6 +306,26 @@ export async function confirmResumeImport(input: unknown): Promise<ConfirmImport
 
   await confirmImport(scope, record.id, resumeId);
   await setActiveResume(scope, resumeId);
+
+  /**
+   * What was just imported is recorded as extracted from this file and vouched
+   * for by nobody, and the document as it stands is frozen as its first
+   * snapshot. A failure here costs the history, not the CV, so it is not allowed
+   * to fail the confirmation the person just made.
+   */
+  const recorded = await saveResumeProvenance(
+    scope,
+    resumeId,
+    extractedProvenance(content, record.id),
+  );
+  if (recorded.ok) {
+    await createRevision(scope, {
+      resumeId,
+      kind: "master",
+      content,
+      provenance: extractedProvenance(content, record.id),
+    });
+  }
 
   revalidatePath("/cv");
   return { ok: true, resume: content };

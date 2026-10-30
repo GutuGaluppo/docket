@@ -14,6 +14,7 @@ import {
   getResumeProvenance,
   getRevision,
   listRevisions,
+  saveResumeContent,
   saveResumeProvenance,
 } from "./resumes";
 import { createScope } from "./scope";
@@ -187,6 +188,18 @@ describe.skipIf(!url)("snapshots and provenance", () => {
         origin: "professional_experience",
       }),
     ).toEqual({ ok: false, reason: "not_found" });
+  });
+
+  it("lets a confirmation lapse when an edit changes the confirmed words", async () => {
+    const edited = sampleResume();
+    const bullet = edited.experience[0]!.bullets.find((b) => b.id === "bul-2")!;
+    bullet.text = "Rewrote the subscription flow from scratch.";
+    expect(await saveResumeContent(ownerScope, resumeId, edited)).toBe(true);
+    const stored = await getResumeProvenance(ownerScope, resumeId);
+    expect(stored?.[BULLET]?.state).toBe("source_extracted");
+    expect(stored?.[BULLET]?.confirmedAt).toBeUndefined();
+    // Put the original words back so the later tests see the fixture.
+    await saveResumeContent(ownerScope, resumeId, sampleResume());
   });
 
   it("rejects a record that says confirmed without proof", async () => {
