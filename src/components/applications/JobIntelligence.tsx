@@ -10,6 +10,7 @@ import {
 } from "@/server/db/queries/resumes";
 
 import { AttachCvButton } from "./AttachCvButton";
+import { PromoteRevisionButton } from "./PromoteRevisionButton";
 
 /**
  * What this advert asks for, and what the CV says about each thing.
@@ -124,11 +125,20 @@ export async function JobIntelligence({
             <div className="intel-versions">
               <AttachCvButton applicationId={entryId} />
               {recorded.length > 0 && (
-                <p className="intel-note">
-                  {recorded.length === 1
-                    ? "1 version of your CV is recorded for this application."
-                    : `${recorded.length} versions of your CV are recorded for this application.`}
-                </p>
+                <ul className="intel-evidence" aria-label="Recorded versions">
+                  {recorded.map((version) => (
+                    <li key={version.id}>
+                      Recorded {formatDate(version.createdAt)}
+                      {version.resumeId !== resume.id && " (a different CV)"}
+                      {version.resumeId === resume.id && (
+                        <>
+                          {" · "}
+                          <PromoteRevisionButton revisionId={version.id} />
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           )}
@@ -141,4 +151,8 @@ export async function JobIntelligence({
       )}
     </section>
   );
+}
+
+function formatDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }
