@@ -104,7 +104,10 @@ describe("reading a pasted CV", () => {
 
     expect(flattened.personal.fullName.length).toBeLessThanOrEqual(160);
     expect(() => parseResumeText("x".repeat(50_000))).not.toThrow();
-  });
+    // Parsing 50,000 characters takes about three seconds on its own and more
+    // when the other suites run beside it, so this one test is given room; the
+    // parser's cost on such input is a separate matter from what is asserted.
+  }, 30_000);
 
   it("returns an empty document for empty text", () => {
     const empty = parseResumeText("");
