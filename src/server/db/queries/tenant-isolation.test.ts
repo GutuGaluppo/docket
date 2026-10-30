@@ -20,7 +20,6 @@ import {
   countAnalysesThisMonth,
   createImport,
   createResume,
-  deleteChange,
   deleteImport,
   deleteResume,
   duplicateResume,
@@ -33,6 +32,8 @@ import {
   getResumeById,
   listChanges,
   listResumes,
+  listChangeHistory,
+  markChangeUndone,
   markResumeUsed,
   recordChange,
   renameResume,
@@ -381,7 +382,7 @@ describe.skipIf(!url)("the CV and its readings", () => {
 
   it("does not let another user read, or undo, an applied change", async () => {
     expect(await getChange(outsiderScope, changeId)).toBeNull();
-    expect(await deleteChange(outsiderScope, changeId)).toBe(false);
+    expect(await markChangeUndone(outsiderScope, changeId)).toBe(false);
     expect(await listChanges(outsiderScope, resumeId)).toEqual([]);
 
     const mine = await listChanges(holderScope, resumeId);
@@ -398,8 +399,15 @@ describe.skipIf(!url)("the CV and its readings", () => {
   });
 
   it("lets the owner undo their own change", async () => {
-    expect(await deleteChange(holderScope, changeId)).toBe(true);
+    expect(await markChangeUndone(holderScope, changeId)).toBe(true);
     expect(await getChange(holderScope, changeId)).toBeNull();
+    // Undoing twice must not restore a value twice.
+    expect(await markChangeUndone(holderScope, changeId)).toBe(false);
+    // The row is kept: the history still shows what was applied and taken back.
+    const history = await listChangeHistory(holderScope, resumeId);
+    expect(history.map((h) => h.id)).toContain(changeId);
+    expect(history.find((h) => h.id === changeId)?.undoneAt).toBeInstanceOf(Date);
+    expect(await listChanges(holderScope, resumeId)).toEqual([]);
   });
 });
 

@@ -21,13 +21,15 @@ import {
   resumeIdSchema,
   saveResumeSchema,
   suggestionStatusSchema,
+  restoreRevisionSchema,
   undoChangeSchema,
 } from "@/lib/validation/resume";
 import { requireScope, UnauthenticatedError } from "@/server/auth/session";
 import {
   confirmImport,
   createResume,
-  deleteChange,
+  markChangeUndone,
+  restoreRevision,
   deleteImport,
   deleteResume,
   duplicateResume,
@@ -40,6 +42,7 @@ import {
   renameResume,
   replaceResumeDocument,
   createRevision,
+  getResumeProvenance,
   saveResumeContent,
   saveResumeProvenance,
   setActiveResume,
@@ -437,6 +440,17 @@ export async function applyResumeSuggestion(input: unknown): Promise<ApplyResult
     ),
   };
 
+  // The document as it stands is frozen before a suggestion touches it, so what
+  // the person had can always be restored. A failed snapshot stops the apply:
+  // an unrecoverable change is worse than a refused one.
+  const frozen = await createRevision(scope, {
+    resumeId: resume.id,
+    kind: "master",
+    content: resume.content,
+    provenance: (await getResumeProvenance(scope, resume.id)) ?? {},
+  });
+  if (!frozen.ok) return { ok: false, error: "That change could not be applied safely." };
+
   await Promise.all([
     saveResumeContent(scope, resume.id, applied.resume),
     recordChange(scope, {
@@ -507,10 +521,11 @@ export async function undoResumeChange(input: unknown): Promise<UndoResult> {
     };
   }
 
-  await Promise.all([
-    saveResumeContent(scope, resume.id, reverted),
-    deleteChange(scope, change.id),
-  ]);
+  // Marked first: if two undos race, only the one that marks it writes.
+  if (!(await markChangeUndone(scope, change.id))) {
+    return { ok: false, error: "That change was already undone." };
+  }
+  await saveResumeContent(scope, resume.id, reverted);
 
   const record = parsed.data.analysisId ? await getAnalysis(scope, parsed.data.analysisId) : null;
   if (!record) {
@@ -531,4 +546,33 @@ export async function undoResumeChange(input: unknown): Promise<UndoResult> {
 
   revalidatePath("/cv");
   return { ok: true, resume: reverted, jobMatch };
+}
+
+export type RestoreRevisionResult = { ok: true; resume: Resume } | ResumeError;
+
+/**
+ * Puts a snapshot back as the working document. Only ever the person's own
+ * click: nothing generated can reach this, and the document as it stands is
+ * frozen first so the restore can itself be undone by restoring that snapshot.
+ */
+export async function restoreResumeRevision(input: unknown): Promise<RestoreRevisionResult> {
+  const scope = await scopeOrError();
+  if (isError(scope)) return scope;
+
+  const parsed = restoreRevisionSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That version could not be restored." };
+
+  const restored = await restoreRevision(scope, parsed.data.revisionId);
+  if (!restored.ok) {
+    return {
+      ok: false,
+      error:
+        restored.reason === "snapshot_failed"
+          ? "The current CV could not be saved first, so nothing was restored."
+          : "That version was not found.",
+    };
+  }
+
+  revalidatePath("/cv");
+  return { ok: true, resume: restored.content };
 }

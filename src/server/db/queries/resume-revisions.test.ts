@@ -14,6 +14,7 @@ import {
   getResumeProvenance,
   getRevision,
   listRevisions,
+  restoreRevision,
   saveResumeContent,
   saveResumeProvenance,
 } from "./resumes";
@@ -233,6 +234,45 @@ describe.skipIf(!url)("snapshots and provenance", () => {
     expect(after).not.toBeNull();
     expect(after?.applicationId).toBeNull();
     expect(after?.contentHash).toBe(made.revision.contentHash);
+  });
+
+  it("restores a snapshot only after freezing what is there now", async () => {
+    const throwaway = await createResume(ownerScope, {
+      title: "Restore me",
+      content: sampleResume(),
+      source: "manual",
+    });
+    const first = await createRevision(ownerScope, {
+      resumeId: throwaway.id,
+      kind: "master",
+      content: sampleResume(),
+    });
+    if (!first.ok) throw new Error(first.reason);
+
+    const edited = sampleResume();
+    edited.summary.text = "Words written after the snapshot.";
+    await saveResumeContent(ownerScope, throwaway.id, edited);
+
+    const restored = await restoreRevision(ownerScope, first.revision.id);
+    if (!restored.ok) throw new Error(restored.reason);
+    expect((await getResumeById(ownerScope, throwaway.id))?.content).toEqual(sampleResume());
+
+    // What was there before the restore can be had back.
+    const safety = await getRevision(ownerScope, restored.safetyRevisionId);
+    expect(safety?.content.summary.text).toBe("Words written after the snapshot.");
+  });
+
+  it("does not let a stranger restore someone else's snapshot", async () => {
+    const made = await createRevision(ownerScope, {
+      resumeId,
+      kind: "master",
+      content: sampleResume(),
+    });
+    if (!made.ok) throw new Error(made.reason);
+    expect(await restoreRevision(strangerScope, made.revision.id)).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
   });
 
   it("takes the snapshots with the CV when the CV is deleted", async () => {

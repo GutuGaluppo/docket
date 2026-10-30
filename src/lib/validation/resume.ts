@@ -93,5 +93,9 @@ export const undoChangeSchema = z.object({
   analysisId: z.string().max(64).optional(),
 });
 
+export const restoreRevisionSchema = z.object({
+  revisionId: z.string().min(1).max(64),
+});
+
 export type CreateResumeInput = z.output<typeof createResumeSchema>;
 export type SaveResumeInput = z.output<typeof saveResumeSchema>;

@@ -498,7 +498,7 @@ export const resumeImports = pgTable(
 
 /**
  * Append-only history of applied changes. Undo reads the previous value from
- * here, and the row is deleted only when the change it describes is undone.
+ * here and marks the row undone rather than deleting it.
  */
 export const resumeChanges = pgTable(
   "resume_changes",
@@ -517,6 +517,12 @@ export const resumeChanges = pgTable(
     target: jsonb("target").notNull(),
     previousValue: text("previous_value").notNull(),
     nextValue: text("next_value").notNull(),
+    /**
+     * Set when the change is undone. The row stays: the history of what was
+     * applied and taken back is part of what a person can see, and a history
+     * that deletes itself when you use Undo is not one.
+     */
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("resume_changes_resume_created_idx").on(t.resumeId, t.createdAt.desc())],

@@ -575,7 +575,13 @@ export async function listChanges(scope: Scope, resumeId: string): Promise<Resum
       createdAt: resumeChanges.createdAt,
     })
     .from(resumeChanges)
-    .where(scope.owned(resumeChanges.userId, eq(resumeChanges.resumeId, resumeId)))
+    .where(
+      scope.owned(
+        resumeChanges.userId,
+        eq(resumeChanges.resumeId, resumeId),
+        isNull(resumeChanges.undoneAt),
+      ),
+    )
     .orderBy(desc(resumeChanges.createdAt))
     .limit(200);
 
@@ -620,7 +626,9 @@ export async function getChange(scope: Scope, id: string): Promise<ResumeChange 
       resumeId: resumeChanges.resumeId,
     })
     .from(resumeChanges)
-    .where(scope.owned(resumeChanges.userId, eq(resumeChanges.id, id)))
+    .where(
+      scope.owned(resumeChanges.userId, eq(resumeChanges.id, id), isNull(resumeChanges.undoneAt)),
+    )
     .limit(1);
 
   if (!row) return null;
@@ -634,13 +642,21 @@ export async function getChange(scope: Scope, id: string): Promise<ResumeChange 
   return parsed.success ? (parsed.data as ResumeChange) : null;
 }
 
-export async function deleteChange(scope: Scope, id: string): Promise<boolean> {
-  const removed = await db
-    .delete(resumeChanges)
-    .where(scope.owned(resumeChanges.userId, eq(resumeChanges.id, id)))
+/**
+ * Marks a change undone and keeps the row. Returns false when the change is not
+ * the caller's, does not exist, or was already undone — so undoing twice cannot
+ * restore a value twice.
+ */
+export async function markChangeUndone(scope: Scope, id: string): Promise<boolean> {
+  const marked = await db
+    .update(resumeChanges)
+    .set({ undoneAt: new Date() })
+    .where(
+      scope.owned(resumeChanges.userId, eq(resumeChanges.id, id), isNull(resumeChanges.undoneAt)),
+    )
     .returning({ id: resumeChanges.id });
 
-  return removed.length > 0;
+  return marked.length > 0;
 }
 
 /** The change a change belongs to, used to keep Undo inside one document. */
@@ -655,7 +671,11 @@ export async function changeBelongsToResume(
     .where(
       scope.owned(
         resumeChanges.userId,
-        and(eq(resumeChanges.id, changeId), eq(resumeChanges.resumeId, resumeId)),
+        and(
+          eq(resumeChanges.id, changeId),
+          eq(resumeChanges.resumeId, resumeId),
+          isNull(resumeChanges.undoneAt),
+        ),
       ),
     )
     .limit(1);
@@ -1057,5 +1077,82 @@ export async function listRevisions(scope: Scope, resumeId: string): Promise<Rev
   return rows.flatMap((row) => {
     const revision = toRevision(row);
     return revision ? [revision] : [];
+  });
+}
+
+/**
+ * Puts a snapshot's content back as the working document — only when the person
+ * asks for it, and never before the document as it stands has itself been
+ * frozen, so a restore can always be taken back.
+ *
+ * Provenance is not restored with it. What a person vouched for belongs to the
+ * words they vouched for; `saveResumeContent` reconciles, so a confirmation
+ * survives only where its text did.
+ */
+export async function restoreRevision(
+  scope: Scope,
+  revisionId: string,
+): Promise<
+  | { ok: true; resumeId: string; content: Resume; safetyRevisionId: string }
+  | { ok: false; reason: "not_found" | "snapshot_failed" }
+> {
+  const revision = await getRevision(scope, revisionId);
+  if (!revision) return { ok: false, reason: "not_found" };
+
+  const [current] = await db
+    .select({ content: resumes.content, provenance: resumes.provenance })
+    .from(resumes)
+    .where(scope.owned(resumes.userId, eq(resumes.id, revision.resumeId)))
+    .limit(1);
+  const currentContent = current ? parseResume(current.content) : null;
+  if (!current || !currentContent) return { ok: false, reason: "not_found" };
+
+  const safety = await createRevision(scope, {
+    resumeId: revision.resumeId,
+    kind: "master",
+    content: currentContent,
+    provenance: toProvenance(current.provenance),
+  });
+  if (!safety.ok) return { ok: false, reason: "snapshot_failed" };
+
+  const saved = await saveResumeContent(scope, revision.resumeId, revision.content);
+  if (!saved) return { ok: false, reason: "not_found" };
+
+  return {
+    ok: true,
+    resumeId: revision.resumeId,
+    content: revision.content,
+    safetyRevisionId: safety.revision.id,
+  };
+}
+
+/** Every change ever applied to a document, undone ones included, newest first. */
+export async function listChangeHistory(
+  scope: Scope,
+  resumeId: string,
+): Promise<Array<ResumeChange & { undoneAt: Date | null }>> {
+  const rows = await db
+    .select({
+      id: resumeChanges.id,
+      suggestionId: resumeChanges.suggestionId,
+      targetId: resumeChanges.targetId,
+      target: resumeChanges.target,
+      previousValue: resumeChanges.previousValue,
+      nextValue: resumeChanges.nextValue,
+      createdAt: resumeChanges.createdAt,
+      undoneAt: resumeChanges.undoneAt,
+    })
+    .from(resumeChanges)
+    .where(scope.owned(resumeChanges.userId, eq(resumeChanges.resumeId, resumeId)))
+    .orderBy(desc(resumeChanges.createdAt))
+    .limit(500);
+
+  return rows.flatMap(({ undoneAt, ...row }) => {
+    const parsed = resumeChangeSchema.safeParse({
+      ...row,
+      suggestionId: row.suggestionId ?? undefined,
+      createdAt: row.createdAt.toISOString(),
+    });
+    return parsed.success ? [{ ...(parsed.data as ResumeChange), undoneAt }] : [];
   });
 }
