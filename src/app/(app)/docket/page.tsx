@@ -186,7 +186,7 @@ async function Latest({ entries }: { entries: Promise<Entry[]> }) {
           <span className="font-mono text-[11px] text-faint">
             {protocolNumber(entry.protocolNumber)}
           </span>
-          <CompanyLogo company={entry.company} website={entry.website} />
+          <CompanyLogo company={entry.company} website={entry.website} link={false} />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-sm font-semibold">{entry.company}</b>
             <span className="block truncate text-xs text-muted">{entry.position}</span>
