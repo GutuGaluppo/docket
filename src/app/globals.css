@@ -999,6 +999,14 @@
     align-items: center;
     padding-inline: 10px;
   }
+  /* With the label gone the wordmark is an empty box, and space-between would
+     still leave the toggle pushed to one side of it. */
+  .shell[data-rail="true"] .wordmark {
+    display: none;
+  }
+  .shell[data-rail="true"] .sidebar-head {
+    justify-content: center;
+  }
   .shell[data-rail="true"] .nav-item,
   .shell[data-rail="true"] .new-entry {
     justify-content: center;
@@ -1109,6 +1117,12 @@
     .shell[data-rail="true"] .sidebar {
       align-items: stretch;
       padding-inline: 12px;
+    }
+    .shell[data-rail="true"] .wordmark {
+      display: inline-flex;
+    }
+    .shell[data-rail="true"] .sidebar-head {
+      justify-content: space-between;
     }
     .shell[data-rail="true"] .nav-item,
     .shell[data-rail="true"] .new-entry {
