@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { keywordTally } from "@/lib/tailoring/keywords";
 import { elementDomId, resolveTarget, toTarget } from "@/lib/resume/target";
 import type { AdvertSource } from "@/server/db/queries/applications";
 import type { LibraryEntry } from "@/server/db/queries/resumes";
@@ -256,8 +257,24 @@ type View = "edit" | "preview";
  */
 function DocumentPane() {
   const { state, focusElement } = useTailoring();
-  const { terms } = useKeywords();
-  const [view, setView] = useState<View>("edit");
+  const { list, terms } = useKeywords();
+  const [highlight, setHighlight] = useState(true);
+  const tally = keywordTally(list);
+  const [view, setView] = useState<View>("preview");
+
+  // The reading is the moment the document stops being something to look at and
+  // becomes something to change: the suggestions point at fields. Only a reading
+  // that produced a new analysis counts — cancelling one leaves the old figure.
+  const startedWith = useRef(state.analysis);
+  const wasAnalyzing = useRef(false);
+  useEffect(() => {
+    const analyzing = state.status === "analyzing";
+    if (analyzing && !wasAnalyzing.current) startedWith.current = state.analysis;
+    if (!analyzing && wasAnalyzing.current && state.analysis !== startedWith.current) {
+      setView("edit");
+    }
+    wasAnalyzing.current = analyzing;
+  }, [state.status, state.analysis]);
 
   /**
    * One scroll per request. The nonce is what tells a new request from the one
@@ -309,10 +326,21 @@ function DocumentPane() {
             {option === "edit" ? "Edit" : "Preview"}
           </button>
         ))}
-        {view === "preview" && terms.length > 0 && (
-          <span className="tl-doc-legend">
-            <mark className="cvp-kw">term</mark> in the advert
-          </span>
+        {view === "preview" && list.length > 0 && (
+          <button
+            type="button"
+            className="tl-hl-toggle"
+            aria-pressed={highlight}
+            onClick={() => setHighlight((on) => !on)}
+            title="Underlines the words the advert asks for, so you can see where the CV already says them. Turn it off to read the CV as it prints."
+            suppressHydrationWarning
+          >
+            <span className="tl-hl-switch" aria-hidden="true" />
+            <span>Highlight advert words</span>
+            <span className="tl-hl-count">
+              {tally.found} of {tally.total} in your CV
+            </span>
+          </button>
         )}
       </div>
 
@@ -323,7 +351,7 @@ function DocumentPane() {
           ) : (
             <ResumePreview
               resume={state.resume}
-              terms={terms}
+              terms={highlight ? terms : []}
               highlightedKey={state.highlightedElementKey}
               selectedKey={state.selectedElementKey}
               diff={diff}

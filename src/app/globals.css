@@ -829,18 +829,6 @@
     text-decoration: none;
   }
 
-  .wordmark-mark {
-    display: grid;
-    height: 26px;
-    width: 26px;
-    place-items: center;
-    border-radius: 6px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: 13px;
-    letter-spacing: 0;
-  }
-
   /* The one filled control in the sidebar. Everything else is a destination;
      this is the thing the register exists to do. */
   .new-entry {
@@ -2584,6 +2572,41 @@
     transform: translateY(-8px);
   }
 
+  /* A section whose heading lives in the bar: eyebrow, title and a one-line
+     note on one baseline. The note is the first thing to give way. */
+  .topbar-heading {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .topbar-eyebrow {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .topbar-heading-title {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .topbar-note {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (max-width: 1180px) {
+    .topbar-note {
+      display: none;
+    }
+  }
+
   /* -------------------------------------------------------------------------
      The topbar as a working bar rather than a label.
   ------------------------------------------------------------------------- */
@@ -3944,32 +3967,84 @@
   .tl-doc-tabs {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     margin-bottom: 10px;
   }
+  /* A segmented control rather than two links: which view you are in is the
+     first thing to read on the page, so the chosen one is filled. */
   .tl-doc-tabs button {
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: none;
+    border: 1px solid var(--rule);
+    background: var(--surface);
     color: var(--muted);
     cursor: pointer;
     font-size: var(--text-sm);
-    font-weight: 600;
-    padding: 5px 12px;
+    font-weight: 700;
+    padding: 7px 20px;
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out);
+  }
+  .tl-doc-tabs button:first-of-type {
+    border-radius: 9px 0 0 9px;
+  }
+  .tl-doc-tabs button:nth-of-type(2) {
+    margin-left: -1px;
+    border-radius: 0 9px 9px 0;
   }
   .tl-doc-tabs button:hover {
     color: var(--text);
   }
   .tl-doc-tabs button[aria-selected="true"] {
-    border-color: var(--rule);
-    background: var(--raised);
-    color: var(--text);
-    box-shadow: var(--elevation-1);
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    position: relative;
   }
-  .tl-doc-legend {
+  /* An on/off switch for the underlines, with the figure the Keyword match
+     panel shows beside it so the page and the panel read as one thing. */
+  .tl-hl-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     margin-left: auto;
+    border: 0;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
     font-size: var(--text-xs);
+    font-weight: 600;
+    padding: 4px 2px;
+  }
+  .tl-hl-switch {
+    position: relative;
+    height: 16px;
+    width: 28px;
+    border-radius: 999px;
+    background: var(--rule);
+    transition: background-color var(--motion-fast) var(--ease-out);
+  }
+  .tl-hl-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    height: 12px;
+    width: 12px;
+    border-radius: 50%;
+    background: var(--surface);
+    transition: transform var(--motion-fast) var(--ease-out);
+  }
+  .tl-hl-toggle[aria-pressed="true"] .tl-hl-switch {
+    background: var(--status-offer);
+  }
+  .tl-hl-toggle[aria-pressed="true"] .tl-hl-switch::after {
+    transform: translateX(12px);
+  }
+  .tl-hl-count {
     color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 400;
   }
 
   .tl-doc .cv-sheet-wrap {
@@ -4162,9 +4237,12 @@
     font-size: 11px;
     color: var(--faint);
   }
+  /* Sized by its text and allowed to shrink. `flex: 1` here once left the
+     basis at 0 with growth switched off below, so the chip was as wide as its
+     padding and `overflow-wrap: anywhere` broke it after every letter. */
   .tl-keyword {
     min-width: 0;
-    flex: 1;
+    flex: 0 1 auto;
     overflow-wrap: anywhere;
     border-radius: 4px;
     padding: 1px 6px;
@@ -4173,7 +4251,6 @@
     background: var(--accent-wash);
     color: var(--accent);
     align-self: flex-start;
-    flex-grow: 0;
   }
   .tl-keyword[data-weight="secondary"] {
     background: transparent;
@@ -4487,9 +4564,6 @@
     color: inherit;
     text-decoration: underline 2px color-mix(in oklab, var(--status-offer) 70%, transparent);
     text-underline-offset: 3px;
-  }
-  .tl-doc-legend .cvp-kw {
-    font-weight: 600;
   }
 
   .cvp-del {

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { SectionHeader } from "@/components/SectionHeader";
 import { CvSkeleton } from "@/components/Skeleton";
 import { CvWorkspace } from "@/components/tailoring/CvWorkspace";
 import { CV_ANALYSIS_ENABLED } from "@/lib/features";
@@ -27,7 +26,7 @@ export const metadata: Metadata = { title: "CV" };
  * Everything on this screen is behind a single boundary rather than several,
  * because the parts do not stand up alone: a Job Match with no document under
  * it and no recommendations beside it is a number floating on a page. The
- * heading and its explanation are printed immediately, and the workspace
+ * heading lives in the topbar and prints immediately, and the workspace
  * arrives when the database has answered.
  */
 async function loadWorkspace() {
@@ -136,7 +135,6 @@ export default function CvPage() {
 
   return (
     <>
-      <SectionHeader section="cv" />
       <Suspense fallback={<CvSkeleton />}>
         <Workspace data={data} />
       </Suspense>
