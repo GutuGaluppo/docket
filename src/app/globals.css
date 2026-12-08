@@ -290,7 +290,7 @@
   @keyframes slide-up {
     from {
       opacity: 0;
-      transform: translate(-50%, -48%);
+      transform: translate(-50%, -48%) scale(0.98);
     }
     to {
       opacity: 1;
@@ -318,19 +318,19 @@
   }
 
   .animate-fade-in {
-    animation: fade-in 0.2s ease-out;
+    animation: fade-in var(--motion-fast) var(--ease-out);
   }
 
   .animate-slide-up {
-    animation: slide-up 0.3s ease-out;
+    animation: slide-up var(--motion-base) var(--ease-out);
   }
 
   .animate-slide-in-right {
-    animation: slide-in-right 0.3s ease-out;
+    animation: slide-in-right 360ms var(--ease-drawer);
   }
 
   .animate-pulse-highlight {
-    animation: pulse-highlight 0.6s ease-out;
+    animation: pulse-highlight 600ms var(--ease-in-out);
   }
 
   /* Respect reduced motion preference */
@@ -478,17 +478,21 @@
     cursor: pointer;
     box-shadow: var(--elevation-1);
     transition:
-      transform 0.12s ease,
-      background-color 0.12s ease,
-      box-shadow 0.12s ease;
+      transform var(--motion-press) var(--ease-out),
+      background-color var(--motion-fast) ease,
+      box-shadow var(--motion-fast) ease;
   }
   .btn:hover:not(:disabled) {
-    transform: translateY(-1px);
     background: var(--accent-strong);
     box-shadow: var(--elevation-2);
   }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+  }
   .btn:active:not(:disabled) {
-    transform: translateY(0);
+    transform: scale(0.97);
     box-shadow: var(--elevation-1);
   }
   .btn:disabled {
@@ -688,7 +692,9 @@
     font-size: 15px;
     vertical-align: top;
     background: var(--surface);
-    transition: all 0.15s ease; /* Smooth hover */
+    transition:
+      background-color var(--motion-fast) ease,
+      box-shadow var(--motion-fast) ease;
   }
   .docket-table tbody tr:hover td {
     background: var(--raised);
@@ -859,19 +865,23 @@
     text-decoration: none;
     box-shadow: var(--elevation-1);
     transition:
-      background-color 0.12s ease,
-      border-color 0.12s ease,
-      transform 0.12s ease,
-      box-shadow 0.12s ease;
+      background-color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease,
+      transform var(--motion-press) var(--ease-out),
+      box-shadow var(--motion-fast) ease;
   }
   .new-entry:hover {
     border-color: var(--accent);
     background: color-mix(in oklab, var(--accent) 14%, transparent);
-    transform: translateY(-1px);
     box-shadow: var(--elevation-2);
   }
+  @media (hover: hover) and (pointer: fine) {
+    .new-entry:hover {
+      transform: translateY(-1px);
+    }
+  }
   .new-entry:active {
-    transform: translateY(0);
+    transform: scale(0.98);
   }
 
   .sidebar-nav {
@@ -995,6 +1005,13 @@
     background: transparent;
     color: var(--faint);
     cursor: pointer;
+    transition:
+      background-color var(--motion-fast) ease,
+      color var(--motion-fast) ease,
+      transform var(--motion-press) var(--ease-out);
+  }
+  .icon-button:active {
+    transform: scale(0.92);
   }
   .icon-button:hover {
     background: var(--raised);
@@ -2343,29 +2360,69 @@
       opacity: 0;
       transform: translateY(12px);
       transition:
-        opacity 0.5s ease,
-        transform 0.5s ease;
+        opacity var(--motion-slow) var(--ease-out),
+        transform var(--motion-slow) var(--ease-out);
     }
     .reveal[data-shown="true"] {
       opacity: 1;
       transform: none;
     }
+
+    /* A staggered section: the container stays put and its marked children
+       arrive instead, each on its own `--d`. One section moving as a slab and
+       the next moving as a sequence is what keeps the page from repeating
+       itself on the way down. */
+    .reveal.reveal--stagger {
+      opacity: 1;
+      transform: none;
+    }
+    .reveal--stagger .reveal-item {
+      opacity: 0;
+      transform: translateY(16px);
+      transition:
+        opacity var(--motion-slow) var(--ease-out),
+        transform var(--motion-slow) var(--ease-out);
+      transition-delay: var(--d, 0ms);
+    }
+    .reveal--stagger[data-shown="true"] .reveal-item {
+      opacity: 1;
+      transform: none;
+    }
+
+    /* Images are uncovered rather than faded: a capture wiped in from the top
+       reads as a sheet being pulled out of a folder. */
+    .reveal .reveal-clip {
+      clip-path: inset(0 0 100% 0);
+      transition: clip-path var(--motion-story) var(--ease-in-out);
+      transition-delay: var(--d, 0ms);
+    }
+    .reveal[data-shown="true"] .reveal-clip {
+      clip-path: inset(0 0 0 0);
+    }
   }
 
   /* A printed page has no scroll events, so nothing would ever reveal. */
   @media print {
-    .reveal {
+    .reveal,
+    .reveal .reveal-item {
       opacity: 1 !important;
       transform: none !important;
+    }
+    .reveal .reveal-clip {
+      clip-path: none !important;
     }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal,
-  .reveal[data-shown="true"] {
+  .reveal[data-shown="true"],
+  .reveal .reveal-item {
     opacity: 1 !important;
     transform: none !important;
+  }
+  .reveal .reveal-clip {
+    clip-path: none !important;
   }
 
   *,
@@ -2393,13 +2450,21 @@
    =========================================================================== */
 
 :root {
-  --motion-fast: 120ms;
+  --motion-press: 140ms;
+  --motion-fast: 160ms;
   --motion-base: 220ms;
-  --motion-slow: 380ms;
-  /* A gentle overshoot-free ease. Anything springier reads as playful, which
-     is the wrong register for a document about someone's livelihood. */
-  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --motion-slow: 420ms;
+  /* Explanatory motion on the public page only. Nothing inside the app waits
+     this long. */
+  --motion-story: 720ms;
+  /* Still overshoot-free — anything springier reads as playful, which is the
+     wrong register for a document about someone's livelihood — but with a
+     fast start. The old curve was close to the browser's own `ease-out`, and
+     that weak first frame is exactly the moment the eye is watching. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* Sheets and slide-overs: the iOS drawer curve. */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @keyframes docket-rise {
@@ -2463,8 +2528,10 @@
 
   /* The page itself, on every navigation. Keyed by pathname in the shell, so
      React tears the old subtree down and this plays again. */
+  /* Navigation happens dozens of times a day, so this is a short fade with no
+     travel: a rise here made every page feel like it arrived late. */
   .page-enter {
-    animation: docket-rise var(--motion-base) var(--ease-out) both;
+    animation: docket-fade var(--motion-fast) var(--ease-out) both;
   }
 
   /* Anything that lifts under the pointer. One class instead of six copies of
@@ -2476,12 +2543,14 @@
       border-color var(--motion-fast) var(--ease-out),
       background-color var(--motion-fast) var(--ease-out);
   }
-  .lift:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--elevation-2);
+  @media (hover: hover) and (pointer: fine) {
+    .lift:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--elevation-2);
+    }
   }
   .lift:active {
-    transform: translateY(0);
+    transform: scale(0.99);
   }
 
   /* -------------------------------------------------------------------------
@@ -2908,16 +2977,20 @@
       background-color var(--motion-fast) var(--ease-out),
       border-color var(--motion-fast) var(--ease-out),
       color var(--motion-fast) var(--ease-out),
-      transform var(--motion-fast) var(--ease-out);
+      transform var(--motion-press) var(--ease-out);
   }
   .row-action:hover:not(:disabled) {
-    transform: translateY(-1px);
     border-color: var(--accent);
     background: var(--accent-wash);
     color: var(--accent);
   }
+  @media (hover: hover) and (pointer: fine) {
+    .row-action:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+  }
   .row-action:active:not(:disabled) {
-    transform: translateY(0);
+    transform: scale(0.97);
   }
   .row-action:disabled {
     cursor: default;
@@ -3067,7 +3140,11 @@
     cursor: pointer;
     transition:
       background-color var(--motion-fast) var(--ease-out),
-      color var(--motion-fast) var(--ease-out);
+      color var(--motion-fast) var(--ease-out),
+      transform var(--motion-press) var(--ease-out);
+  }
+  .modal-close:active {
+    transform: scale(0.92);
   }
   .modal-close:hover {
     background: var(--surface);
@@ -3456,7 +3533,11 @@
     transition:
       background-color var(--motion-fast) var(--ease-out),
       border-color var(--motion-fast) var(--ease-out),
-      color var(--motion-fast) var(--ease-out);
+      color var(--motion-fast) var(--ease-out),
+      transform var(--motion-press) var(--ease-out);
+  }
+  .map-control:active:not(:disabled) {
+    transform: scale(0.94);
   }
   .map-control:hover:not(:disabled) {
     border-color: var(--accent);
@@ -3628,5 +3709,426 @@
     border-radius: 0;
     background: transparent;
     padding: 0;
+  }
+}
+
+/* ===========================================================================
+   The public page.
+
+   One idea carries it: the register is the hero, and the stamp is the event.
+   Everything else is set like a printed document — big type, ruled lines,
+   numbered clauses — and holds still, so that the one sequence that moves is
+   the one that explains the product.
+   =========================================================================== */
+
+@keyframes hero-line {
+  from {
+    transform: translateY(105%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes demo-impact {
+  0%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: translateY(1.5px) scale(0.996);
+  }
+}
+
+@keyframes demo-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  /* Full-bleed bands inside the centred column. The layout clips horizontal
+     overflow, so the scrollbar width inside 100vw never produces a sideways
+     scroll. */
+  .bleed {
+    margin-inline: calc(50% - 50vw);
+    padding-inline: max(20px, calc(50vw - 50%));
+  }
+
+  /* ---- hero -------------------------------------------------------------- */
+
+  .hero-title {
+    font-size: clamp(2.6rem, 7.2vw, 5.5rem);
+    line-height: 0.94;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+  }
+  /* Each line rises out of its own mask. The padding gives descenders room
+     inside the clip; the negative margin gives the line height back. */
+  .hero-line {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.1em;
+    margin-bottom: -0.1em;
+  }
+  .hero-line > span {
+    display: block;
+    animation: hero-line var(--motion-story) var(--ease-out) both;
+    animation-delay: var(--d, 0ms);
+  }
+  .hero-after {
+    animation: docket-rise var(--motion-slow) var(--ease-out) both;
+    animation-delay: var(--d, 0ms);
+  }
+
+  /* The facts strip under the hero: four ruled cells, like the head of a form. */
+  .ledger {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 2px solid var(--text);
+    border-bottom: 1px solid var(--rule);
+  }
+  .ledger > div {
+    padding: 14px 16px 16px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .ledger > div:nth-child(n + 3) {
+    border-bottom: 0;
+  }
+  @media (min-width: 768px) {
+    .ledger {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .ledger > div {
+      border-bottom: 0;
+      padding-left: 16px;
+      border-left: 1px solid var(--rule);
+    }
+    .ledger > div:first-child {
+      border-left: 0;
+      padding-left: 0;
+    }
+  }
+
+  /* ---- the demo ---------------------------------------------------------- */
+
+  .demo {
+    position: relative;
+  }
+  .demo-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .demo-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--raised);
+    padding: 8px 8px 8px 14px;
+    box-shadow: var(--elevation-1);
+    transition: border-color var(--motion-fast) ease;
+  }
+  .demo-stage[data-typing] .demo-bar {
+    border-color: var(--accent-edge);
+  }
+  .demo-bar-label {
+    flex: none;
+    color: var(--faint);
+  }
+  .demo-url {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text);
+  }
+  .demo-caret {
+    display: inline-block;
+    width: 1.5px;
+    height: 1.05em;
+    margin-left: 1px;
+    vertical-align: -0.15em;
+    background: var(--accent);
+    opacity: 0;
+  }
+  .demo-stage[data-typing]:not([data-read]) .demo-caret {
+    opacity: 1;
+    animation: demo-blink 0.9s steps(1) infinite;
+  }
+  .demo-go {
+    flex: none;
+    border-radius: 5px;
+    background: var(--accent);
+    color: var(--on-accent);
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.45;
+    transition:
+      opacity var(--motion-fast) ease,
+      transform var(--motion-press) var(--ease-out);
+  }
+  .demo-stage[data-typing] .demo-go {
+    opacity: 1;
+  }
+  /* The press: the button goes down as the ad is read and comes back up. */
+  .demo-stage[data-read]:not([data-filled]) .demo-go {
+    transform: scale(0.94);
+  }
+
+  .demo-sheet {
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--raised);
+    box-shadow: var(--paper-shadow), var(--elevation-3);
+    padding: 4px 18px 8px;
+    transform-origin: 50% 100%;
+  }
+  .demo-stage[data-stamped] .demo-sheet {
+    animation: demo-impact 320ms var(--ease-out) 90ms;
+  }
+
+  .demo-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 0 10px;
+    border-bottom: 2px solid var(--text);
+    color: var(--muted);
+  }
+  .demo-count {
+    display: inline-flex;
+    align-items: baseline;
+  }
+  /* The count rolls from 46 to 47 when the stamp lands. */
+  .demo-count-roll {
+    display: inline-flex;
+    flex-direction: column;
+    height: 1.2em;
+    line-height: 1.2em;
+    overflow: hidden;
+  }
+  .demo-count-roll > span {
+    transition: transform var(--motion-base) var(--ease-out) 160ms;
+  }
+  .demo-stage[data-stamped] .demo-count-roll > span {
+    transform: translateY(-100%);
+  }
+
+  .demo-row {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .demo-no {
+    align-self: start;
+    padding-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--faint);
+  }
+  .demo-who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .demo-who b {
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .demo-who > span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .demo-when {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--faint);
+  }
+  .demo-state {
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .demo-row--past {
+    opacity: 0.62;
+  }
+
+  .demo-row--new {
+    position: relative;
+    border-bottom: 0;
+    padding: 16px 0 14px;
+    min-height: 132px;
+  }
+  .demo-row--new .demo-no {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .demo-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .demo-stamp {
+    display: block;
+    margin-right: -6px;
+  }
+  @media (max-width: 480px) {
+    .demo-sheet {
+      padding-inline: 14px;
+    }
+    .demo-row {
+      grid-template-columns: 2rem minmax(0, 1fr) auto;
+      gap: 10px;
+    }
+    .demo-stamp .stamp svg {
+      width: 84px;
+      height: 84px;
+    }
+    .demo-bar-label {
+      display: none;
+    }
+  }
+
+  /* Hidden states live behind `scripting: enabled`, so the finished entry is
+     what a browser without JavaScript gets. */
+  @media (scripting: enabled) {
+    /* The row is written in from the left, the way a line is filled in. The
+       negative inset at rest leaves room for the stamp to overhang. */
+    .demo-row--new {
+      clip-path: inset(0 100% 0 0);
+      transition: clip-path 560ms var(--ease-in-out);
+    }
+    .demo-stage[data-filled] .demo-row--new {
+      clip-path: inset(-40px -40px -40px -40px);
+    }
+
+    .demo-tag {
+      opacity: 0;
+      transform: translateY(4px) scale(0.92);
+      transition:
+        opacity var(--motion-base) var(--ease-out),
+        transform var(--motion-base) var(--ease-out);
+      transition-delay: var(--d, 0ms);
+    }
+    .demo-stage[data-tagged] .demo-tag {
+      opacity: 1;
+      transform: none;
+    }
+
+    /* The stamp comes down from above the page: big, tilted the wrong way,
+       and transparent, then lands with the ink at once. Opacity is quicker
+       than the scale so the mark is solid at the moment of contact. */
+    .demo-stamp {
+      opacity: 0;
+      transform: scale(1.45) rotate(-18deg);
+      transition:
+        opacity 110ms linear,
+        transform 300ms cubic-bezier(0.3, 0, 0.2, 1);
+    }
+    .demo-stage[data-stamped] .demo-stamp {
+      opacity: 1;
+      transform: rotate(-6deg);
+    }
+  }
+
+  .demo-replay {
+    position: absolute;
+    right: 0;
+    bottom: -32px;
+    border: 0;
+    background: transparent;
+    padding: 4px 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity var(--motion-base) ease,
+      color var(--motion-fast) ease;
+  }
+  .demo-replay[data-visible] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .demo-replay:hover,
+  .demo-replay:focus-visible {
+    color: var(--accent);
+  }
+
+  /* ---- how it works: numbered clauses, not three equal cards ------------- */
+
+  .clause {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 28px 0;
+    border-top: 1px solid var(--rule);
+  }
+  @media (min-width: 768px) {
+    .clause {
+      grid-template-columns: 9rem minmax(0, 1fr) 15rem;
+      align-items: start;
+      gap: 32px;
+      padding: 36px 0;
+    }
+  }
+  .clause-no {
+    font-family: var(--font-mono);
+    font-size: clamp(3rem, 6vw, 4.5rem);
+    font-weight: 700;
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--accent);
+  }
+
+  /* ---- section headings -------------------------------------------------- */
+
+  .display-2 {
+    font-size: clamp(2rem, 4.6vw, 3.5rem);
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  /* ---- FAQ: one mark that turns instead of two that swap ----------------- */
+
+  .faq-mark {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    font-family: var(--font-mono);
+    color: var(--accent);
+    transition: transform var(--motion-base) var(--ease-out);
+  }
+  details[open] > summary .faq-mark {
+    transform: rotate(45deg);
+  }
+  .faq-answer {
+    animation: docket-rise var(--motion-base) var(--ease-out) both;
   }
 }
