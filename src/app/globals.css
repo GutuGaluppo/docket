@@ -5210,3 +5210,158 @@
     font-size: 13px;
   }
 }
+
+@layer components {
+  /* Analytics. Every reading sits in a panel; the response rate is the one
+     number set large, because it is the one the page exists to answer. Bars are
+     a single violet on a rule-coloured track, so the track shows the 100%. */
+  .ana-panel {
+    padding: 20px 22px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .ana-h2 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .ana-figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 24px 56px;
+  }
+  .ana-figure {
+    display: flex;
+    flex-direction: column;
+  }
+  .ana-figure-value {
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .ana-figure[data-lead] .ana-figure-value {
+    font-size: 64px;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+  .ana-figure-label {
+    font-weight: 700;
+  }
+  .ana-figure-hint {
+    max-width: 24ch;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .ana-rows {
+    margin: 0;
+  }
+  .ana-row {
+    display: grid;
+    grid-template-columns: minmax(0, 150px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--rule);
+    font-size: 14px;
+  }
+  .ana-row[data-thin] {
+    opacity: 0.6;
+  }
+  .ana-row dt {
+    overflow-wrap: anywhere;
+  }
+  .ana-row dd {
+    margin: 0;
+  }
+  .ana-track {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--rule);
+    overflow: hidden;
+  }
+  .ana-track i {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    background: var(--accent);
+  }
+  .ana-n {
+    min-width: 40px;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .ana-of {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+}
+
+@layer components {
+  /* The file input as a drop area: a dashed well the size of a target, with
+     the browser's own button restyled to match `.act`. */
+  .import-drop {
+    width: 100%;
+    padding: 18px;
+    border: 2px dashed var(--rule);
+    border-radius: 10px;
+    background: var(--raised);
+    color: var(--muted);
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color var(--motion-fast) ease;
+  }
+  .import-drop:hover {
+    border-color: var(--accent);
+  }
+  .import-drop:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .import-drop::file-selector-button {
+    margin-right: 14px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* Settings: one ruled column, each section named on the left. */
+  .set-sec {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 40px;
+    padding: 26px 0;
+    border-top: 1px solid var(--rule);
+  }
+  .set-sec:first-child {
+    border-top: 0;
+    padding-top: 8px;
+  }
+  .set-sec > h2,
+  .set-sec > :first-child {
+    flex: 0 0 180px;
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .set-sec > div,
+  .set-sec > :last-child {
+    flex: 1 1 420px;
+    max-width: 62ch;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+}

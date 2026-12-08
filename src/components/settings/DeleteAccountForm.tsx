@@ -37,12 +37,7 @@ export function DeleteAccountForm() {
           placeholder="DELETE"
         />
       </div>
-      <button
-        type="submit"
-        disabled={pending}
-        suppressHydrationWarning
-        className="btn cursor-pointer bg-flag disabled:opacity-55"
-      >
+      <button type="submit" disabled={pending} suppressHydrationWarning className="act act--danger">
         {pending ? "Deleting…" : "Delete account"}
       </button>
       {error && (
