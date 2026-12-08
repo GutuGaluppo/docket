@@ -1907,6 +1907,15 @@
     border-radius: 2px;
     background: var(--surface);
     box-shadow: var(--paper-shadow);
+    /* It hangs from the trigger's right edge, so it grows from there. */
+    transform-origin: top right;
+    transition:
+      opacity var(--motion-fast) var(--ease-out),
+      transform var(--motion-fast) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.96) translateY(-2px);
+    }
   }
 
   .cv-menu-list button {
@@ -2478,6 +2487,17 @@
   }
 }
 
+@keyframes docket-rise-short {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes docket-fade {
   from {
     opacity: 0;
@@ -2498,15 +2518,6 @@
   }
 }
 
-@keyframes docket-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
 @layer components {
   /* -------------------------------------------------------------------------
      Entrances.
@@ -2516,8 +2527,11 @@
      reads left to right instead of appearing as one block, which is the
      difference between a page that assembled itself and a page that blinked.
   ------------------------------------------------------------------------- */
+  /* Inside the app these pages are opened many times a day, so the arrival
+     is short and travels only a few pixels: enough to say "this assembled",
+     never enough to make anyone wait for it. */
   .rise {
-    animation: docket-rise var(--motion-slow) var(--ease-out) both;
+    animation: docket-rise-short var(--motion-base) var(--ease-out) both;
     animation-delay: var(--rise-delay, 0ms);
   }
 
@@ -2752,22 +2766,6 @@
     background:
       radial-gradient(120% 160% at 0% 0%, var(--accent-wash), transparent 62%), var(--surface);
     padding: 22px 24px;
-  }
-
-  /* A slow highlight passing over the strip once, on arrival. It says "this is
-     new" without a badge saying so. */
-  .hero::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      100deg,
-      transparent 30%,
-      color-mix(in oklab, var(--accent) 8%, transparent) 50%,
-      transparent 70%
-    );
-    animation: docket-sweep 1.6s var(--ease-out) 0.3s both;
-    pointer-events: none;
   }
 
   .hero-mark {
@@ -3059,6 +3057,59 @@
   }
 
   /* -------------------------------------------------------------------------
+     The board.
+
+     A drag is the one gesture on this page, so it gets the feedback: the
+     column under the pointer answers with its border and a wash, and the
+     card left behind becomes the gap it will leave. Nothing scales — a column
+     growing two percent under a card moves every other card in it.
+  ------------------------------------------------------------------------- */
+  .board-column {
+    border-color: var(--rule);
+    background: var(--surface);
+    box-shadow: var(--elevation-1);
+    transition:
+      border-color var(--motion-fast) ease,
+      background-color var(--motion-fast) ease,
+      box-shadow var(--motion-fast) ease;
+  }
+  .board-column[data-over] {
+    border-color: var(--accent);
+    background: var(--accent-wash);
+    box-shadow: var(--elevation-2);
+  }
+
+  .board-card {
+    border-color: var(--rule);
+    box-shadow: var(--elevation-1);
+    transition:
+      transform var(--motion-press) var(--ease-out),
+      box-shadow var(--motion-fast) ease,
+      border-color var(--motion-fast) ease,
+      opacity var(--motion-fast) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .board-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--elevation-2);
+    }
+  }
+  .board-card:active {
+    transform: scale(0.98);
+  }
+  .board-card--lifted,
+  .board-card--lifted:hover {
+    transform: none;
+    /* Tailwind's `border` utility reads its style from this variable and sits
+       in a later layer, so the variable is what has to change. */
+    --tw-border-style: dashed;
+    border-style: dashed;
+    border-color: var(--accent-edge);
+    box-shadow: none;
+    opacity: 0.45;
+  }
+
+  /* -------------------------------------------------------------------------
      Modals.
 
      One shape for every dialog in the product: a scrim that darkens and blurs,
@@ -3083,6 +3134,13 @@
     background: color-mix(in oklab, #000 55%, transparent);
     backdrop-filter: blur(3px);
     animation: docket-fade var(--motion-base) var(--ease-out) both;
+  }
+  /* The command palette is summoned from the keyboard, possibly a hundred
+     times a day. Anything between the keystroke and the input reads as lag,
+     so it appears at once. */
+  .modal--instant[open],
+  .modal--instant::backdrop {
+    animation: none;
   }
 
   .modal-head {
@@ -3721,7 +3779,7 @@
    the one that explains the product.
    =========================================================================== */
 
-@keyframes hero-line {
+@keyframes landing-line {
   from {
     transform: translateY(105%);
   }
@@ -3750,14 +3808,16 @@
   /* Full-bleed bands inside the centred column. The layout clips horizontal
      overflow, so the scrollbar width inside 100vw never produces a sideways
      scroll. */
-  .bleed {
+  /* Named apart from `.bleed`, which the board uses to cancel the app
+     shell's padding; the two must never resolve to the same rule. */
+  .band-bleed {
     margin-inline: calc(50% - 50vw);
     padding-inline: max(20px, calc(50vw - 50%));
   }
 
   /* ---- hero -------------------------------------------------------------- */
 
-  .hero-title {
+  .landing-title {
     font-size: clamp(2.6rem, 7.2vw, 5.5rem);
     line-height: 0.94;
     font-weight: 800;
@@ -3765,18 +3825,18 @@
   }
   /* Each line rises out of its own mask. The padding gives descenders room
      inside the clip; the negative margin gives the line height back. */
-  .hero-line {
+  .landing-line {
     display: block;
     overflow: hidden;
     padding-bottom: 0.1em;
     margin-bottom: -0.1em;
   }
-  .hero-line > span {
+  .landing-line > span {
     display: block;
-    animation: hero-line var(--motion-story) var(--ease-out) both;
+    animation: landing-line var(--motion-story) var(--ease-out) both;
     animation-delay: var(--d, 0ms);
   }
-  .hero-after {
+  .landing-after {
     animation: docket-rise var(--motion-slow) var(--ease-out) both;
     animation-delay: var(--d, 0ms);
   }

@@ -55,13 +55,12 @@ export function BoardCard({
       // outside any column never hears about it otherwise, and would stay tilted.
       onDragEnd={() => setDragging(false)}
       aria-busy={pending}
-      className={`group flex cursor-grab flex-col gap-2.5 rounded-lg border bg-raised p-3.5 transition-all duration-200 active:cursor-grabbing ${
+      // The browser draws the card under the pointer from a snapshot taken at
+      // drag start; what stays in the column is the gap it left, so that is
+      // what this state looks like.
+      className={`board-card group flex cursor-grab flex-col gap-2.5 rounded-lg border bg-raised p-3.5 active:cursor-grabbing ${
         pending ? "opacity-55" : ""
-      } ${
-        dragging
-          ? "rotate-[-2deg] scale-105 shadow-elevation-3 border-stamp"
-          : "border-rule shadow-elevation-1 hover:shadow-elevation-2 hover:-translate-y-0.5"
-      }`}
+      } ${dragging ? "board-card--lifted" : ""}`}
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-mono text-[10px] text-faint group-hover:text-muted transition-colors">

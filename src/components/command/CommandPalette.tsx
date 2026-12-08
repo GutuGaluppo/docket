@@ -224,7 +224,7 @@ export function CommandPalette() {
   return (
     <dialog
       ref={dialogRef}
-      className="modal w-[min(94vw,640px)]! max-w-[min(94vw,640px)]! mt-[12vh] mb-auto"
+      className="modal modal--instant w-[min(94vw,640px)]! max-w-[min(94vw,640px)]! mt-[12vh] mb-auto"
       aria-label="Commands"
       onKeyDown={onListKey}
       onClick={(event) => {

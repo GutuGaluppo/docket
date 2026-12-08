@@ -82,15 +82,14 @@ export function EntriesTable({ entries, query }: { entries: readonly Entry[]; qu
           </tr>
         </thead>
         <tbody>
-          {entries.map((entry, index) => {
+          {entries.map((entry) => {
             const label = `${entry.company} — ${entry.position}`;
 
             return (
               <Fragment key={entry.id}>
-                <tr
-                  className={`group rise ${entry.notes ? "docket-row-with-note" : ""}`}
-                  style={{ "--rise-delay": `${Math.min(index, 12) * 28}ms` } as React.CSSProperties}
-                >
+                {/* No entrance per row: the register is the page opened most
+                    often, and a cascade down twenty rows is a wait every time. */}
+                <tr className={`group ${entry.notes ? "docket-row-with-note" : ""}`}>
                   <td className="docket-cell-number" data-label="Nº">
                     <span className="opacity-60 transition-opacity group-hover:opacity-100">
                       {protocolNumber(entry.protocolNumber)}

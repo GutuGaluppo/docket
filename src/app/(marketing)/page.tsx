@@ -136,12 +136,12 @@ export default async function LandingPage() {
       */}
       <section className="flex flex-col gap-12 pt-2 pb-16 lg:gap-14 lg:pt-6 lg:pb-24">
         <div className="flex flex-col gap-6">
-          <p className="eyebrow hero-after text-stamp">Personal register · Nº 001</p>
-          <h1 className="hero-title">
-            <span className="hero-line">
+          <p className="eyebrow landing-after text-stamp">Personal register · Nº 001</p>
+          <h1 className="landing-title">
+            <span className="landing-line">
               <span style={{ "--d": "60ms" } as React.CSSProperties}>Every application</span>
             </span>
-            <span className="hero-line">
+            <span className="landing-line">
               <span style={{ "--d": "150ms" } as React.CSSProperties}>
                 you send, on the <span className="text-stamp">record.</span>
               </span>
@@ -152,7 +152,7 @@ export default async function LandingPage() {
         <div className="grid items-start gap-12 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
           <div className="flex flex-col gap-7 lg:pt-14">
             <p
-              className="hero-after max-w-[42ch] text-md text-muted"
+              className="landing-after max-w-[42ch] text-md text-muted"
               style={{ "--d": "360ms" } as React.CSSProperties}
             >
               <b className="font-semibold text-ink">Drop the job link. We track the rest.</b> Every
@@ -162,7 +162,7 @@ export default async function LandingPage() {
             </p>
 
             <div
-              className="hero-after flex flex-wrap items-center gap-x-5 gap-y-3"
+              className="landing-after flex flex-wrap items-center gap-x-5 gap-y-3"
               style={{ "--d": "440ms" } as React.CSSProperties}
             >
               <Link href="/sign-in" className="btn no-underline">
@@ -175,7 +175,7 @@ export default async function LandingPage() {
           </div>
 
           <div
-            className="hero-after min-w-0 pb-8"
+            className="landing-after min-w-0 pb-8"
             style={{ "--d": "300ms" } as React.CSSProperties}
           >
             <RegisterDemo />
@@ -240,7 +240,7 @@ export default async function LandingPage() {
         visitor's tab, and it deserves more than a corner of the hero.
       */}
       <Reveal>
-        <section className="bleed border-y border-rule bg-folder py-20 lg:py-24">
+        <section className="band-bleed border-y border-rule bg-folder py-20 lg:py-24">
           <div className="mx-auto grid max-w-[1080px] gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
             <div className="flex flex-col gap-4">
               <p className="eyebrow text-stamp">Try it here</p>
@@ -462,7 +462,7 @@ export default async function LandingPage() {
       {/* The last thing on the page is the first thing in the product: the
           stamp, at the size it never gets inside the app. */}
       <Reveal>
-        <section className="bleed relative overflow-hidden border-y border-rule bg-folder py-20 lg:py-28">
+        <section className="band-bleed relative overflow-hidden border-y border-rule bg-folder py-20 lg:py-28">
           <div className="mx-auto flex max-w-[1080px] flex-col items-start gap-10 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-col gap-6">
               <h2 className="text-[clamp(2.75rem,7vw,5.5rem)] leading-[0.92] font-extrabold tracking-[-0.05em]">
