@@ -849,39 +849,36 @@
 
   /* The one filled control in the sidebar. Everything else is a destination;
      this is the thing the register exists to do. */
+  /* The one solid button in the sidebar: recording an application is the
+     reason the product exists, so it is the loudest thing in the furniture. */
   .new-entry {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 2px 0 14px;
-    border: 1px solid var(--accent-edge);
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 4px 0 16px;
+    border: 0;
     border-radius: 8px;
-    background: var(--accent-wash);
+    background: var(--accent);
     padding: 10px 12px;
-    color: var(--accent);
-    font-size: 13px;
-    font-weight: 600;
+    color: var(--on-accent);
+    font-size: 14px;
+    font-weight: 700;
     letter-spacing: 0.01em;
     text-decoration: none;
     box-shadow: var(--elevation-1);
     transition:
       background-color var(--motion-fast) ease,
-      border-color var(--motion-fast) ease,
       transform var(--motion-press) var(--ease-out),
       box-shadow var(--motion-fast) ease;
   }
   .new-entry:hover {
-    border-color: var(--accent);
-    background: color-mix(in oklab, var(--accent) 14%, transparent);
+    background: var(--accent-strong);
     box-shadow: var(--elevation-2);
   }
-  @media (hover: hover) and (pointer: fine) {
-    .new-entry:hover {
-      transform: translateY(-1px);
-    }
-  }
   .new-entry:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
 
   .sidebar-nav {
@@ -4190,5 +4187,456 @@
   }
   .faq-answer {
     animation: docket-rise var(--motion-base) var(--ease-out) both;
+  }
+}
+
+/* ===========================================================================
+   Today, and the register rows it shares with Applications.
+
+   The prototype's "daily register": a headline that counts what needs the
+   person, one panel listing exactly those things with the nearest interview
+   set in violet, the shape of the search beside it, and the latest stamps
+   underneath. Violet is used once per screen — on the interview band — so it
+   still means "this one".
+   =========================================================================== */
+
+@layer components {
+  .today-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .today-title {
+    font-size: clamp(2rem, 3.6vw, 2.75rem);
+    line-height: 1.04;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .today-sub {
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .today-section-title {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .today-grid {
+    display: grid;
+    gap: 24px;
+    margin-top: 24px;
+    align-items: start;
+  }
+  @media (min-width: 1100px) {
+    .today-grid {
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 32px;
+    }
+  }
+
+  /* ---- needs you --------------------------------------------------------- */
+
+  .needs {
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--raised);
+    box-shadow: var(--elevation-3);
+  }
+  .needs--clear {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 28px;
+    box-shadow: var(--elevation-1);
+  }
+  .needs-clear-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .needs-clear-note {
+    max-width: 52ch;
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  /* The nearest interview. A fixed violet in both themes, with white type:
+     the neon violet the dark theme uses for text is too light to carry it. */
+  .needs-lead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px 28px;
+    padding: 26px 28px;
+    background: var(--violet-base);
+    color: var(--paper-0);
+  }
+  .needs-when {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 112px;
+  }
+  .needs-day {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .needs-time {
+    font-family: var(--font-mono);
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .needs-what {
+    display: flex;
+    flex: 1 1 240px;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .needs-kind {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+  .needs-company {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .needs-detail {
+    font-size: 14px;
+    opacity: 0.85;
+  }
+  .needs-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .needs-btn {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background-color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease,
+      transform var(--motion-press) var(--ease-out);
+  }
+  .needs-btn:hover {
+    border-color: var(--text);
+  }
+  .needs-btn:active {
+    transform: scale(0.97);
+  }
+  .needs-btn--solid {
+    border-color: transparent;
+    background: var(--paper-0);
+    color: var(--violet-strong);
+    padding: 0 20px;
+    font-weight: 700;
+  }
+  .needs-btn--solid:hover {
+    border-color: transparent;
+    background: var(--paper-100);
+  }
+  .needs-btn--ghost {
+    border-color: color-mix(in oklab, var(--paper-0) 55%, transparent);
+    color: var(--paper-0);
+  }
+  .needs-btn--ghost:hover {
+    border-color: var(--paper-0);
+  }
+
+  .needs-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 28px;
+    padding: 18px 28px;
+    border-top: 1px solid var(--rule);
+  }
+  .needs-lead + .needs-row {
+    border-top: 0;
+  }
+  .needs-row-when {
+    display: flex;
+    flex-direction: column;
+    min-width: 112px;
+    font-size: 13px;
+  }
+  .needs-row-when > span {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .needs-row-what {
+    display: flex;
+    flex: 1 1 240px;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .needs-row-what > b {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .needs-row-what > span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .needs-more {
+    padding: 14px 28px 18px;
+    border-top: 1px solid var(--rule);
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* ---- where it stands --------------------------------------------------- */
+
+  .stands {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-size: 14px;
+  }
+  .stands-title {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .stands-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .stands-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .stands-label > b {
+    font-family: var(--font-mono);
+  }
+  .stands-track {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--rule);
+    overflow: hidden;
+  }
+  .stands-bar {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--accent);
+  }
+  .stands-foot {
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--muted);
+  }
+
+  /* ---- register rows ----------------------------------------------------- */
+
+  .reg-list {
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .reg-row {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "no who stamp"
+      "no meta stamp";
+    align-items: center;
+    column-gap: 16px;
+    padding: 6px 16px 6px 20px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--text);
+    text-decoration: none;
+    transition: background-color var(--motion-fast) ease;
+  }
+  .reg-row:last-child {
+    border-bottom: 0;
+  }
+  .reg-row:hover {
+    background: var(--raised);
+  }
+  .reg-row:focus-visible {
+    outline-offset: -2px;
+  }
+  .reg-no {
+    grid-area: no;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .reg-who {
+    grid-area: who;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding-top: 10px;
+  }
+  .reg-company {
+    display: block;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .reg-role {
+    display: block;
+    overflow: hidden;
+    font-size: 13px;
+    color: var(--muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .reg-place,
+  .reg-stage {
+    font-size: 14px;
+  }
+  .reg-place {
+    grid-area: meta;
+    padding: 2px 0 10px 40px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .reg-stage {
+    display: none;
+  }
+  .reg-stage[data-filed] {
+    color: var(--danger);
+  }
+  .reg-stamp {
+    grid-area: stamp;
+    display: block;
+  }
+  @media (min-width: 900px) {
+    .reg-row {
+      grid-template-columns: 3.25rem minmax(0, 1fr) minmax(0, 11rem) minmax(0, 10rem) auto;
+      grid-template-areas: "no who place stage stamp";
+      column-gap: 20px;
+    }
+    .reg-who {
+      padding-top: 0;
+    }
+    .reg-place {
+      grid-area: place;
+      padding: 0;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .reg-stage {
+      grid-area: stage;
+      display: block;
+    }
+  }
+}
+
+@layer components {
+  /* The register's controls: one wide search, and the three views as pills.
+     The current view is filled with ink, not violet — violet on this page
+     belongs to the stamps. */
+  .reg-search {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--raised);
+    padding: 0 14px;
+    color: var(--text);
+    font-size: 15px;
+    transition: border-color var(--motion-fast) ease;
+  }
+  .reg-search::placeholder {
+    color: var(--faint);
+  }
+  .reg-search:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .reg-search:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pill-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background-color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease,
+      color var(--motion-fast) ease,
+      transform var(--motion-press) var(--ease-out);
+  }
+  .pill-link:hover {
+    border-color: var(--text);
+  }
+  .pill-link:active {
+    transform: scale(0.97);
+  }
+  .pill-link[aria-current="page"] {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--raised);
+  }
+  .pill-count {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.7;
+  }
+
+  .sort-link {
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color var(--motion-fast) ease;
+  }
+  .sort-link:hover {
+    color: var(--text);
+  }
+  .sort-link[aria-current="true"] {
+    color: var(--text);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 4px;
   }
 }

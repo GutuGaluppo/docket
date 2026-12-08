@@ -38,7 +38,7 @@ const GROUPS: ReadonlyArray<{ label: string; items: readonly Item[] }> = [
   {
     label: "Register",
     items: [
-      { href: "/docket", label: "Docket", icon: "docket" },
+      { href: "/docket", label: "Today", icon: "docket" },
       { href: "/applications", label: "Applications", icon: "applications" },
       { href: "/board", label: "Board", icon: "board" },
       { href: "/calendar", label: "Calendar", icon: "calendar" },
@@ -46,10 +46,20 @@ const GROUPS: ReadonlyArray<{ label: string; items: readonly Item[] }> = [
     ],
   },
   ...(CV_ANALYSIS_ENABLED
-    ? [{ label: "Preparation", items: [{ href: "/cv" as Route, label: "CV", icon: "cv" as IconName }] }]
+    ? [
+        {
+          label: "Preparation",
+          items: [{ href: "/cv" as Route, label: "CV", icon: "cv" as IconName }],
+        },
+      ]
     : []),
-  { label: "Findings", items: [{ href: "/analytics", label: "Analytics", icon: "analytics" }] },
-  { label: "Records", items: [{ href: "/docket/import", label: "Import", icon: "import" }] },
+  {
+    label: "More",
+    items: [
+      { href: "/analytics", label: "Analytics", icon: "analytics" },
+      { href: "/docket/import", label: "Import", icon: "import" },
+    ],
+  },
 ];
 
 const SETTINGS: Item = { href: "/settings", label: "Settings", icon: "settings" };

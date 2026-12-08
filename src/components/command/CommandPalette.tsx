@@ -54,10 +54,10 @@ export function CommandPalette() {
       },
       {
         id: "nav-docket",
-        label: "Go to Docket",
+        label: "Go to Today",
         icon: "docket",
         group: "Navigation",
-        keywords: ["home", "overview", "start"],
+        keywords: ["home", "overview", "start", "docket"],
         action: () => router.push("/docket"),
       },
       {
