@@ -30,7 +30,13 @@ export function ScheduleForm({ applications }: { applications: readonly Applicat
     // requirement onto whatever page happens to render this.
     return (
       <div className="w-fit" suppressHydrationWarning>
-        <button type="button" className="btn" onClick={() => setOpen(true)} suppressHydrationWarning>
+        <button
+          type="button"
+          className="act act--solid"
+          aria-expanded={false}
+          onClick={() => setOpen(true)}
+          suppressHydrationWarning
+        >
           Schedule an interview
         </button>
       </div>
@@ -41,7 +47,7 @@ export function ScheduleForm({ applications }: { applications: readonly Applicat
     <form
       suppressHydrationWarning
       data-form-type="other"
-      className="rounded-[3px] border border-rule bg-card p-6 shadow-paper"
+      className="order-last basis-full rounded-xl border border-rule bg-card p-6"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);

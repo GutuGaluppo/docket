@@ -50,6 +50,7 @@ export const SECTIONS: Record<SectionKey, { eyebrow: string; title: string; lede
   board: {
     eyebrow: "Proceedings",
     title: "Board",
+    lede: "Drag a card to another column, or use Move. Dropping it on the closing column files it as rejected.",
   },
   calendar: {
     eyebrow: "Hearings",

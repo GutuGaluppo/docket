@@ -31,13 +31,16 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
 
   const stages = columns.map((column) => column.stage);
 
-  function run(work: () => Promise<{ ok: boolean; error?: string; message?: string }>) {
+  function run(
+    work: () => Promise<{ ok: boolean; error?: string; message?: string }>,
+    fallback?: string,
+  ) {
     setError("");
     setNotice("");
     startTransition(async () => {
       const result = await work();
       if (!result.ok) setError(result.error ?? "That did not work.");
-      else if (result.message) setNotice(result.message);
+      else setNotice(result.message ?? fallback ?? "");
     });
   }
 
@@ -46,19 +49,31 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
     setDragOver(null);
     const applicationId = event.dataTransfer.getData("text/plain");
     if (!applicationId) return;
-    run(() => moveApplication({ applicationId, stageId }));
+    move(applicationId, stageId);
+  }
+
+  /** Both ways of moving land here, so both say what happened. */
+  function move(applicationId: string, stageId: string) {
+    const card = columns.flatMap((column) => column.cards).find((c) => c.id === applicationId);
+    const from = columns.find((column) => column.cards.some((c) => c.id === applicationId));
+    const target = stages.find((stage) => stage.id === stageId);
+    if (!card || !target || from?.stage.id === stageId) return;
+    run(
+      () => moveApplication({ applicationId, stageId }),
+      `${card.company} moved to ${target.name}.`,
+    );
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3" aria-live="polite">
-        {error && <span className="font-mono text-xs text-flag">{error}</span>}
-        {notice && <span className="font-mono text-xs text-stamp">{notice}</span>}
+      <div className="board-notice" role="status" aria-live="polite">
+        {error && <span className="text-flag">{error}</span>}
+        {notice && <span>{notice}</span>}
       </div>
 
       {/* The board scrolls sideways on its own; the page never does. */}
       <div className="bleed overflow-x-auto pb-3">
-        <div className="flex w-full min-w-max items-start gap-4">
+        <div className="flex w-full min-w-max items-start gap-3.5">
           {columns.map((column, index) => (
             <section
               key={column.stage.id}
@@ -69,9 +84,9 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
               onDragLeave={() => setDragOver((id) => (id === column.stage.id ? null : id))}
               onDrop={(event) => onDrop(column.stage.id, event)}
               data-over={dragOver === column.stage.id || undefined}
-              className="board-column flex min-w-[280px] flex-1 basis-[280px] flex-col gap-3 rounded-lg border p-3.5"
+              className="board-column"
             >
-              <header className="flex flex-col gap-2 border-b border-rule pb-2">
+              <header className="board-column-head">
                 {editing === column.stage.id ? (
                   <form
                     suppressHydrationWarning
@@ -94,24 +109,21 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
                   </form>
                 ) : (
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="eyebrow text-ink">{column.stage.name}</h2>
-                    <span className="font-mono text-xs text-muted">
+                    <h2 className="board-column-name">{column.stage.name}</h2>
+                    <span className="board-column-count">
                       {column.stage.kind === "lost" ? filed : column.cards.length}
                     </span>
                   </div>
                 )}
 
-                <div
-                  className="flex items-center gap-2 font-mono text-[10px] tracking-[0.08em] text-faint uppercase"
-                  suppressHydrationWarning
-                >
+                <div className="board-column-tools" suppressHydrationWarning>
                   <button
                     type="button"
                     disabled={pending || index === 0}
                     onClick={() =>
                       run(() => reorderStage({ id: column.stage.id, direction: "left" }))
                     }
-                    className="cursor-pointer hover:text-stamp disabled:cursor-default disabled:opacity-40"
+                    className="board-tool board-tool--arrow"
                     aria-label={`Move ${column.stage.name} left`}
                     suppressHydrationWarning
                   >
@@ -123,7 +135,7 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
                     onClick={() =>
                       run(() => reorderStage({ id: column.stage.id, direction: "right" }))
                     }
-                    className="cursor-pointer hover:text-stamp disabled:cursor-default disabled:opacity-40"
+                    className="board-tool board-tool--arrow"
                     aria-label={`Move ${column.stage.name} right`}
                     suppressHydrationWarning
                   >
@@ -136,7 +148,7 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
                       setDraft(column.stage.name);
                       setEditing(column.stage.id);
                     }}
-                    className="cursor-pointer hover:text-stamp"
+                    className="board-tool"
                     suppressHydrationWarning
                   >
                     Rename
@@ -146,7 +158,7 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
                       type="button"
                       disabled={pending}
                       onClick={() => run(() => removeStage({ id: column.stage.id }))}
-                      className="cursor-pointer hover:text-flag"
+                      className="board-tool board-tool--danger"
                       suppressHydrationWarning
                     >
                       Remove
@@ -157,12 +169,10 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
 
               <div className="flex min-h-24 flex-col gap-2">
                 {column.stage.kind === "lost" && (
-                  <p className="py-4 text-center font-mono text-[11px] leading-relaxed text-faint">
+                  <p className="board-column-empty">
                     Drop an entry here to file it as rejected.
                     <br />
-                    <Link href="/archive" className="text-muted underline underline-offset-4">
-                      Open the archive
-                    </Link>
+                    <Link href="/archive">Open the archive</Link>
                   </p>
                 )}
                 {/* Cards can still be sitting in the terminal column from before
@@ -170,9 +180,7 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
                     are filed or moved. */}
                 {column.cards.length === 0
                   ? column.stage.kind !== "lost" && (
-                      <p className="py-6 text-center font-mono text-[11px] text-faint">
-                        Drop an entry here
-                      </p>
+                      <p className="board-column-empty">Drop an entry here.</p>
                     )
                   : column.cards.map((card) => (
                       <BoardCard
@@ -180,6 +188,8 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
                         card={card}
                         stages={stages as Stage[]}
                         currentStageId={column.stage.id}
+                        onMove={(stageId) => move(card.id, stageId)}
+                        busy={pending}
                       />
                     ))}
               </div>
@@ -187,10 +197,7 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
           ))}
 
           {/* Adding a column sits at the end of the row, where a new one lands. */}
-          <div
-            suppressHydrationWarning
-            className="flex w-[220px] flex-none flex-col gap-2 rounded-[3px] border border-dashed border-rule p-3"
-          >
+          <div suppressHydrationWarning className="flex w-[220px] flex-none flex-col gap-2">
             {adding ? (
               <form
                 onSubmit={(event) => {
@@ -212,7 +219,7 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
                   suppressHydrationWarning
                   className="field-input text-sm"
                 />
-                <button type="submit" className="btn btn-quiet" disabled={pending}>
+                <button type="submit" className="act act--solid" disabled={pending}>
                   Add column
                 </button>
               </form>
@@ -221,7 +228,7 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
                 type="button"
                 onClick={() => setAdding(true)}
                 disabled={pending}
-                className="cursor-pointer py-6 font-mono text-[11px] tracking-[0.08em] text-muted uppercase hover:text-stamp"
+                className="act"
                 suppressHydrationWarning
               >
                 + Add column

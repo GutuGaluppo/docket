@@ -36,11 +36,9 @@ export function CancelInterviewButton({ id, label }: { id: string; label: string
           await cancelInterview({ id });
         });
       }}
-      className={`cursor-pointer font-mono text-[10px] tracking-[0.06em] uppercase ${
-        confirming ? "text-flag" : "text-muted hover:text-flag"
-      }`}
+      className="act act--danger"
     >
-      {pending ? "…" : confirming ? "Sure?" : "Cancel"}
+      {pending ? "Cancelling…" : confirming ? "Confirm cancel" : "Cancel interview"}
     </button>
   );
 }

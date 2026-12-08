@@ -30,10 +30,10 @@ export function SubscribeCard({ feedUrl }: { feedUrl: string }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3" suppressHydrationWarning>
+      <div className="w-fit" suppressHydrationWarning>
         <button
           type="button"
-          className="btn btn-quiet"
+          className="act"
           suppressHydrationWarning
           onClick={() => {
             setNotice("");
@@ -42,9 +42,6 @@ export function SubscribeCard({ feedUrl }: { feedUrl: string }) {
         >
           Add to your calendar
         </button>
-        <span className="font-mono text-xs text-muted">
-          One link, both Apple and Google. Set up once per device.
-        </span>
       </div>
 
       <dialog
