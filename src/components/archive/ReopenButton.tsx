@@ -11,7 +11,15 @@ import { reopenEntry } from "@/server/actions/rejections";
  * that comes back after a no — or a refusal filed on the wrong row — is common
  * enough that the way back should cost exactly one click.
  */
-export function ReopenButton({ id, label }: { id: string; label: string }) {
+export function ReopenButton({
+  id,
+  label,
+  className = "cursor-pointer border-0 bg-transparent py-1 font-mono text-[11px] tracking-[0.08em] text-muted uppercase hover:text-stamp disabled:opacity-50",
+}: {
+  id: string;
+  label: string;
+  className?: string;
+}) {
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -28,7 +36,7 @@ export function ReopenButton({ id, label }: { id: string; label: string }) {
             if (!result.ok) setError(result.error);
           });
         }}
-        className="cursor-pointer border-0 bg-transparent py-1 font-mono text-[11px] tracking-[0.08em] text-muted uppercase hover:text-stamp disabled:opacity-50"
+        className={className}
         suppressHydrationWarning
       >
         {pending ? "Reopening…" : "Reopen"}

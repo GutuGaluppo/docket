@@ -1,4 +1,4 @@
-import { FiguresSkeleton, TableSkeleton } from "@/components/Skeleton";
+import { Bar, FiguresSkeleton, Placeholder } from "@/components/Skeleton";
 import { SectionHeader } from "@/components/SectionHeader";
 
 export default function Loading() {
@@ -7,13 +7,17 @@ export default function Loading() {
       <SectionHeader
         section="archive"
         aside={
-          <div className="flex gap-6 font-mono">
-            <FiguresSkeleton count={3} label="the counters" />
+          <div>
+            <FiguresSkeleton count={1} label="the counters" />
           </div>
         }
       />
-      <div className="my-8 mb-2.5" />
-      <TableSkeleton rows={4} label="the archive" />
+      <Placeholder label="the archive" className="mt-6 flex flex-col gap-3">
+        <Bar className="h-11 w-full max-w-[420px]" />
+        <Bar className="h-28 w-full" />
+        <Bar className="h-28 w-full" />
+        <Bar className="h-28 w-full" />
+      </Placeholder>
     </>
   );
 }

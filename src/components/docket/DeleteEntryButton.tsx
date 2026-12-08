@@ -24,10 +24,13 @@ export function DeleteEntryButton({
    * was showing no longer exists.
    */
   redirectTo,
+  /** The register's row action by default; pages built on `.act` pass theirs. */
+  className = "row-action",
 }: {
   id: string;
   label: string;
   redirectTo?: Route;
+  className?: string;
 }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
@@ -64,7 +67,7 @@ export function DeleteEntryButton({
       data-tone="danger"
       data-armed={confirming ? "true" : undefined}
       aria-label={confirming ? `Confirm removal of ${label}` : `Remove ${label}`}
-      className="row-action"
+      className={className}
       suppressHydrationWarning
     >
       <BinGlyph />

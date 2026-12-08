@@ -17,7 +17,15 @@ import { fileAsRejected } from "@/server/actions/rejections";
  * hands the entry straight back, so the dialog's job is to make the note easy
  * to write, not to ask whether the person meant it.
  */
-export function RejectionButton({ id, label }: { id: string; label: string }) {
+export function RejectionButton({
+  id,
+  label,
+  className = "row-action",
+}: {
+  id: string;
+  label: string;
+  className?: string;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -52,7 +60,7 @@ export function RejectionButton({ id, label }: { id: string; label: string }) {
         type="button"
         onClick={open}
         data-tone="file"
-        className="row-action"
+        className={className}
         aria-haspopup="dialog"
         aria-label={`File ${label} as rejected`}
         suppressHydrationWarning
