@@ -28,6 +28,12 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
+  // On a phone one column is shown at a time; this is which. Beside it on a
+  // wide screen it does nothing, because every column is visible there.
+  const [picked, setPicked] = useState<string | null>(null);
+  const activeId = columns.some((column) => column.stage.id === picked)
+    ? picked
+    : (columns[0]?.stage.id ?? null);
 
   const stages = columns.map((column) => column.stage);
 
@@ -71,9 +77,25 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
         {notice && <span>{notice}</span>}
       </div>
 
+      {/* Phone only: pick the column to look at instead of scrolling sideways. */}
+      <div role="group" aria-label="Column" className="board-picker">
+        {columns.map((column) => (
+          <button
+            key={column.stage.id}
+            type="button"
+            className="act"
+            aria-pressed={column.stage.id === activeId}
+            onClick={() => setPicked(column.stage.id)}
+            suppressHydrationWarning
+          >
+            {column.stage.name} · {column.stage.kind === "lost" ? filed : column.cards.length}
+          </button>
+        ))}
+      </div>
+
       {/* The board scrolls sideways on its own; the page never does. */}
-      <div className="bleed overflow-x-auto pb-3">
-        <div className="flex w-full min-w-max items-start gap-3.5">
+      <div className="bleed board-scroll overflow-x-auto pb-3">
+        <div className="board-row flex w-full items-start gap-3.5">
           {columns.map((column, index) => (
             <section
               key={column.stage.id}
@@ -84,6 +106,7 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
               onDragLeave={() => setDragOver((id) => (id === column.stage.id ? null : id))}
               onDrop={(event) => onDrop(column.stage.id, event)}
               data-over={dragOver === column.stage.id || undefined}
+              data-active={column.stage.id === activeId || undefined}
               className="board-column"
             >
               <header className="board-column-head">
@@ -197,7 +220,7 @@ export function Board({ columns, filed }: { columns: BoardColumn[]; filed: numbe
           ))}
 
           {/* Adding a column sits at the end of the row, where a new one lands. */}
-          <div suppressHydrationWarning className="flex w-[220px] flex-none flex-col gap-2">
+          <div suppressHydrationWarning className="board-add flex flex-none flex-col gap-2">
             {adding ? (
               <form
                 onSubmit={(event) => {
