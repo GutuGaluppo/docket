@@ -56,8 +56,8 @@ export function QuizRunner({
 
   if (deleted) {
     return (
-      <div className="sheet-block">
-        <p className="text-sm">This quiz and your answers were deleted.</p>
+      <div className="prep-quiz">
+        <p className="prep-lede">This quiz and your answers were deleted.</p>
         {back}
       </div>
     );
@@ -103,14 +103,31 @@ export function QuizRunner({
   }
 
   return (
-    <div className="sheet-block">
-      <p className="eyebrow text-muted">
-        {finished
-          ? "Quiz finished"
-          : question
-            ? `Question ${index + 1} of ${questions.length}`
-            : "Quiz"}
-      </p>
+    <div className="prep-quiz">
+      <header className="prep-quiz-head">
+        <p className="prep-quiz-count">
+          {finished
+            ? "Quiz finished"
+            : question
+              ? `Question ${index + 1} of ${questions.length}`
+              : "Quiz"}
+        </p>
+        <div
+          className="prep-progress"
+          role="progressbar"
+          aria-label="Quiz progress"
+          aria-valuemin={0}
+          aria-valuemax={questions.length}
+          aria-valuenow={answeredCount}
+        >
+          {questions.map((q, position) => (
+            <span
+              key={q.id}
+              data-state={q.id in feedback ? "done" : position === index ? "current" : "todo"}
+            />
+          ))}
+        </div>
+      </header>
 
       {expired && !finished && (
         <p className="intel-note">
@@ -119,25 +136,35 @@ export function QuizRunner({
       )}
 
       {question && !expired && (
-        <fieldset className="quiz-question" disabled={pending || Boolean(given)}>
-          <legend className="quiz-prompt">{question.prompt}</legend>
-          {question.kind === "multi_select" && <p className="intel-note">Choose all that apply.</p>}
-          <ul className="quiz-options">
+        <fieldset className="prep-question" disabled={pending || Boolean(given)}>
+          <legend className="prep-prompt">{question.prompt}</legend>
+          {question.kind === "multi_select" && <p className="prep-hint">Choose all that apply.</p>}
+          <ul className="prep-options">
             {question.options.map((option) => {
               const multi = question.kind === "multi_select";
               const isRight = given?.correctOptionIds.includes(option.id);
+              const picked = selected.includes(option.id);
               return (
                 <li key={option.id}>
-                  <label className="quiz-option">
+                  <label
+                    className="prep-option"
+                    data-picked={picked || undefined}
+                    data-result={
+                      given ? (isRight ? "right" : picked ? "wrong" : undefined) : undefined
+                    }
+                  >
                     <input
                       type={multi ? "checkbox" : "radio"}
                       name={`q-${question.id}`}
                       value={option.id}
-                      checked={selected.includes(option.id)}
+                      checked={picked}
                       onChange={() => toggle(option.id, multi)}
                     />
-                    <span>{option.label}</span>
-                    {given && isRight && <span className="intel-verdict"> · correct answer</span>}
+                    <span className="prep-option-label">{option.label}</span>
+                    {given && isRight && <span className="prep-option-mark">Correct answer</span>}
+                    {given && !isRight && picked && (
+                      <span className="prep-option-mark">Your answer</span>
+                    )}
                   </label>
                 </li>
               );
@@ -148,19 +175,18 @@ export function QuizRunner({
 
       <div role="status" aria-live="polite">
         {given && (
-          <div className="quiz-feedback">
-            <p className="intel-name">{given.correct ? "Correct." : "Not quite."}</p>
-            <p className="intel-note">{given.explanation}</p>
+          <div className="prep-feedback">
+            <b>{given.correct ? "Correct." : "Not quite."}</b> {given.explanation}
           </div>
         )}
-        {error && <p className="intel-note">{error}</p>}
+        {error && <p className="prep-error">{error}</p>}
       </div>
 
-      <div className="intel-attach">
+      <div className="prep-actions">
         {question && !expired && !given && (
           <button
             type="button"
-            className="link-quiet"
+            className="act act--solid"
             disabled={pending || selected.length === 0}
             onClick={submit}
           >
@@ -168,42 +194,52 @@ export function QuizRunner({
           </button>
         )}
         {question && given && (
-          <button type="button" className="link-quiet" onClick={next}>
+          <button type="button" className="act act--solid" onClick={next}>
             {questions.slice(index + 1).some((q) => !(q.id in feedback))
               ? "Next question"
               : "See how it went"}
           </button>
         )}
+        {back}
       </div>
 
       {finished && (
-        <div className="quiz-feedback">
-          <p className="intel-name">
+        <section className="prep-result" aria-labelledby="prep-score">
+          <h2 id="prep-score" className="prep-score">
             {correctCount} of {questions.length} correct
-          </p>
-          <p className="intel-note">
+          </h2>
+          <p className="prep-lede">
             This is for study only. It says what you knew about these ideas today, and nothing about
             what you can do or how an interview will go. Nothing here changes your CV.
           </p>
-          <ul className="intel-evidence">
-            {questions
-              .filter((q) => feedback[q.id] && !feedback[q.id]!.correct)
-              .map((q) => (
-                <li key={q.id}>
-                  Worth another look: {q.prompt} {feedback[q.id]!.explanation}
-                </li>
-              ))}
-          </ul>
-        </div>
+          {questions.some((q) => feedback[q.id] && !feedback[q.id]!.correct) && (
+            <>
+              <h3 className="prep-h3">Worth another look</h3>
+              <ul className="prep-missed">
+                {questions
+                  .filter((q) => feedback[q.id] && !feedback[q.id]!.correct)
+                  .map((q) => (
+                    <li key={q.id}>
+                      <b>{q.prompt}</b>
+                      <span>{feedback[q.id]!.explanation}</span>
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
+        </section>
       )}
 
-      <div className="intel-versions">
-        {back}
-        {" · "}
-        <button type="button" className="link-quiet" disabled={pending} onClick={remove}>
+      <p className="prep-delete">
+        <button
+          type="button"
+          className="act act--small act--danger"
+          disabled={pending}
+          onClick={remove}
+        >
           Delete this quiz and my answers
         </button>
-      </div>
+      </p>
     </div>
   );
 }
