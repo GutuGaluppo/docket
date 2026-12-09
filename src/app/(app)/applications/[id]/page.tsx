@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { CompanyLogo } from "@/components/docket/CompanyLogo";
+import { ReopenButton } from "@/components/archive/ReopenButton";
 import { DeleteEntryButton } from "@/components/docket/DeleteEntryButton";
 import { PageTitleBeacon } from "@/components/shell/PageTitle";
 import { RejectionButton } from "@/components/docket/RejectionButton";
@@ -17,7 +17,9 @@ import { getEntryDossier, type EntryDossier } from "@/server/db/queries/applicat
 export const metadata: Metadata = { title: "Entry" };
 
 /**
- * One application, whole.
+ * One application, whole — laid out as a case file: a numbered tab, a sheet
+ * with the company in large type and the stamp beside it, the things that can
+ * be done about it in one row, and the record itself behind two tabs.
  *
  * This replaces the panel that used to open over a listing. A panel was the
  * right shape when the only thing worth reading was the advert; it is the wrong
@@ -30,25 +32,40 @@ export const metadata: Metadata = { title: "Entry" };
  * things that can be done about them on the right, where they stay in reach
  * while a long advert is read.
  */
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="sheet-block">
-      <h2 className="eyebrow sheet-block-title">{title}</h2>
-      {children}
-    </section>
-  );
+type Tab = "job" | "timeline";
+
+/** "Interview tomorrow at 14:00." from the next interview, if there is one. */
+function nextInterviewLine(entry: EntryDossier, now: Date): string | null {
+  const next = entry.interviews.find((interview) => interview.startsAt >= now);
+  if (!next) return null;
+  const { date, time } = formatStamp(next.startsAt, next.timezone);
+  return `${next.title} on ${date} at ${time}.`;
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <span className="sheet-fact-label">{label}</span>
-      <span className="sheet-fact-value">{children}</span>
-    </div>
-  );
+type Moment = { key: string; at: Date; zone: string | null; what: string };
+
+/** Interviews and stage changes in one list, newest first. */
+function timeline(entry: EntryDossier): Moment[] {
+  const moments: Moment[] = [
+    ...entry.events.map((event) => ({
+      key: `e-${event.id}`,
+      at: event.occurredAt,
+      zone: entry.timezone,
+      what: event.note ? `${event.stageName} — ${event.note}` : event.stageName,
+    })),
+    ...entry.interviews.map((interview) => ({
+      key: `i-${interview.id}`,
+      at: interview.startsAt,
+      zone: interview.timezone,
+      what: `${interview.title}, ${interview.durationMinutes} min${
+        interview.location ? ` — ${interview.location}` : ""
+      }`,
+    })),
+  ];
+  return moments.sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
-async function Sheet({ id }: { id: string }) {
+async function Sheet({ id, tab, stamped }: { id: string; tab: Tab; stamped: boolean }) {
   const scope = await requireScope();
 
   // Scoped, so another account's id and a deleted one both arrive here as null
@@ -58,217 +75,232 @@ async function Sheet({ id }: { id: string }) {
 
   const label = `${entry.company} — ${entry.position}`;
   const location = [entry.city, entry.country].filter(Boolean).join(", ");
+  const rejected = entry.rejectedAt != null;
+  const status = rejected
+    ? `Rejected${entry.rejectedAtStage ? ` at ${entry.rejectedAtStage}` : ""}`
+    : (entry.stage ?? "In play");
+  const tail = rejected
+    ? "Filed as rejected."
+    : (nextInterviewLine(entry, new Date()) ?? `Stamped ${elapsed(entry.createdAt)}.`);
+  const moments = timeline(entry);
+  const tabs: { key: Tab; name: string }[] = [
+    { key: "job", name: "Job" },
+    { key: "timeline", name: `Timeline${moments.length ? ` (${moments.length})` : ""}` },
+  ];
 
   return (
-    <>
+    <div className="file">
       <PageTitleBeacon title={entry.company} />
-
-      <header className="sheet-head">
-        <div className="sheet-identity">
-          <CompanyLogo company={entry.company} website={entry.website} />
-          <div className="min-w-0">
-            <p className="eyebrow text-stamp">Nº {protocolNumber(entry.protocolNumber)}</p>
-            <h1 className="sheet-company">{entry.company}</h1>
-            <p className="sheet-position">{entry.position}</p>
-          </div>
+      {/* Arriving straight from the form: say it was recorded, by number, and
+          offer the two next steps the form used to. The stamp presses once. */}
+      {stamped && (
+        <div role="status" className="file-stamped">
+          <span>
+            <b>Nº {protocolNumber(entry.protocolNumber)} is on the record.</b> Everything below is
+            what was stored.
+          </span>
+          <span className="flex flex-wrap gap-2">
+            <Link href="/docket/new" className="act act--small">
+              Stamp another
+            </Link>
+            <Link href="/docket" className="act act--small">
+              Back to Today
+            </Link>
+          </span>
         </div>
-        <div className="flex flex-col items-end gap-3">
-          <Stamp
-            at={entry.createdAt}
-            timezone={entry.timezone}
-            status={entry.stage}
-            rejected={entry.rejectedAt != null}
-            size={172}
-          />
-          <span className="font-mono text-[11px] text-faint">{elapsed(entry.createdAt)}</span>
-        </div>
-      </header>
+      )}
+      <div className="file-tab">Nº {protocolNumber(entry.protocolNumber)}</div>
 
-      <div className="sheet-grid">
-        <div>
-          <Block title="Job description">
-            {entry.jobDescription ? (
-              <div className="sheet-advert">{entry.jobDescription}</div>
-            ) : (
-              <p className="text-sm text-muted">
-                No advert was stored with this entry.{" "}
-                <Link
-                  href={`/applications/${entry.id}/edit`}
-                  className="border-b border-stamp text-ink"
-                >
-                  Paste it in
-                </Link>{" "}
-                and the stack will be read from it.
-              </p>
-            )}
-          </Block>
-
-          {entry.notes && (
-            <Block title="Notes">
-              <p className="text-sm leading-relaxed whitespace-pre-wrap text-muted">
-                {entry.notes}
-              </p>
-            </Block>
-          )}
-
-          {entry.rejectionNote && (
-            <Block title="What they said">
-              <p className="text-sm leading-relaxed whitespace-pre-wrap text-muted">
-                {entry.rejectionNote}
-              </p>
-            </Block>
-          )}
-
-          {entry.interviews.length > 0 && (
-            <Block title="Interviews">
-              <ul className="timeline">
-                {entry.interviews.map((interview) => {
-                  const { date, time } = formatStamp(interview.startsAt, interview.timezone);
-                  return (
-                    <li key={interview.id}>
-                      <span className="timeline-when">
-                        {date} · {time} · {interview.durationMinutes} min
-                      </span>
-                      <span className="timeline-what">
-                        {interview.title}
-                        {interview.location ? ` — ${interview.location}` : ""}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Block>
-          )}
-
-          {entry.events.length > 0 && (
-            <Block title="History">
-              <ol className="timeline">
-                {entry.events.map((event) => {
-                  const { date, time } = formatStamp(event.occurredAt, entry.timezone);
-                  return (
-                    <li key={event.id}>
-                      <span className="timeline-when">
-                        {date} · {time}
-                      </span>
-                      <span className="timeline-what">
-                        {event.stageName}
-                        {event.note ? ` — ${event.note}` : ""}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            </Block>
-          )}
-        </div>
-
-        <aside className="sheet-aside">
-          <div className="sheet-block">
-            <p className="mb-4">
-              {entry.rejectedAt ? (
-                <span className="status-pill" data-tone="danger">
-                  Rejected{entry.rejectedAtStage ? ` at ${entry.rejectedAtStage}` : ""}
-                </span>
-              ) : (
-                <span className="status-pill">{entry.stage ?? "In play"}</span>
+      <article className="file-sheet">
+        <header className="file-head">
+          <div className="file-identity">
+            <h1 className="file-company">{entry.company}</h1>
+            <p className="file-line">
+              {entry.position}
+              {location ? `, ${location}` : ""}. {tail}
+            </p>
+            <div className="file-cta">
+              {!rejected && (
+                <Link href="/calendar" className="act act--solid">
+                  Schedule an interview
+                </Link>
               )}
-            </p>
-
-            <div className="sheet-facts">
-              <Fact label="City / country">{location || "—"}</Fact>
-              <Fact label="Website">
-                {entry.website ? (
-                  <a
-                    href={`https://${entry.website}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="border-b border-stamp break-all"
-                  >
-                    {entry.website}
-                  </a>
-                ) : (
-                  "—"
-                )}
-              </Fact>
-              <Fact label="Stamped">{formatStamp(entry.createdAt, entry.timezone).date}</Fact>
-              <Fact label="Waiting">{elapsed(entry.createdAt)}</Fact>
-            </div>
-          </div>
-
-          {entry.tags.length > 0 && (
-            <div className="sheet-block">
-              <h2 className="eyebrow sheet-block-title">Stack</h2>
-              <div className="flex flex-wrap gap-1.5">
-                {entry.tags.map((tag, index) => (
-                  <span
-                    key={tag}
-                    className="stack-chip"
-                    style={{ "--rise-delay": `${index * 25}ms` } as React.CSSProperties}
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* What the job asks for and what it gives, kept as two blocks. */}
-          {entry.benefits.length > 0 && (
-            <div className="sheet-block">
-              <h2 className="eyebrow sheet-block-title">Benefits</h2>
-              <div className="flex flex-wrap gap-1.5">
-                {entry.benefits.map((benefit, index) => (
-                  <span
-                    key={benefit}
-                    className="stack-chip"
-                    style={{ "--rise-delay": `${index * 25}ms` } as React.CSSProperties}
-                  >
-                    {benefit}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="sheet-block">
-            <h2 className="eyebrow sheet-block-title">Actions</h2>
-            <div className="row-actions">
-              <Link href={`/applications/${entry.id}/edit`} className="row-action">
-                Edit this entry
-              </Link>
-              {!entry.rejectedAt && <RejectionButton id={entry.id} label={label} />}
-              <DeleteEntryButton id={entry.id} label={label} redirectTo="/applications" />
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-muted">
-              The number and the stamp are not editable — they are the two facts the register
-              asserts. Everything else about the role can be corrected.
-            </p>
-          </div>
-
-          <div className="sheet-block">
-            <h2 className="eyebrow sheet-block-title">Elsewhere</h2>
-            <div className="flex flex-col gap-2 text-sm">
-              <Link href="/board" className="link-quiet">
-                See it on the board
-              </Link>
               {CV_ANALYSIS_ENABLED && (
-                <Link href="/cv" className="link-quiet">
+                <Link href="/cv" className="act">
                   Read your CV against this advert
                 </Link>
               )}
-              <Link href="/calendar" className="link-quiet">
-                Schedule an interview
+              <Link href="/board" className="act">
+                See it on the board
               </Link>
             </div>
           </div>
-        </aside>
-      </div>
-    </>
+          <span className={stamped ? "stamp-press" : undefined}>
+            <Stamp
+              at={entry.createdAt}
+              timezone={entry.timezone}
+              status={entry.stage}
+              rejected={rejected}
+              size={180}
+            />
+          </span>
+        </header>
+
+        <div className="file-actions">
+          <Link href={`/applications/${entry.id}/edit`} className="act act--small">
+            Edit this entry
+          </Link>
+          {rejected ? (
+            <ReopenButton id={entry.id} label={label} className="act act--small" />
+          ) : (
+            <RejectionButton id={entry.id} label={label} className="act act--small" />
+          )}
+          <DeleteEntryButton
+            id={entry.id}
+            label={label}
+            redirectTo="/applications"
+            className="act act--small act--danger"
+          />
+        </div>
+
+        <nav className="file-tabs" aria-label="Entry sections">
+          {tabs.map((item) => (
+            <Link
+              key={item.key}
+              href={
+                item.key === "job"
+                  ? `/applications/${entry.id}`
+                  : `/applications/${entry.id}?tab=${item.key}`
+              }
+              scroll={false}
+              className="file-tabs-link"
+              aria-current={tab === item.key ? "page" : undefined}
+            >
+              {item.name}
+            </Link>
+          ))}
+        </nav>
+
+        {tab === "job" ? (
+          <div className="file-job">
+            <div className="file-read">
+              <section>
+                <h2 className="file-h2">Job description</h2>
+                {entry.jobDescription ? (
+                  <div className="sheet-advert">{entry.jobDescription}</div>
+                ) : (
+                  <div className="file-empty">
+                    No advert was stored with this entry.{" "}
+                    <Link href={`/applications/${entry.id}/edit`}>Paste it in</Link> and the stack
+                    will be read from it.
+                  </div>
+                )}
+              </section>
+
+              {entry.notes && (
+                <section>
+                  <h2 className="file-h2">Notes</h2>
+                  <p className="whitespace-pre-wrap">{entry.notes}</p>
+                </section>
+              )}
+
+              {entry.rejectionNote && (
+                <section>
+                  <h2 className="file-h2">What they said</h2>
+                  <p className="whitespace-pre-wrap">{entry.rejectionNote}</p>
+                </section>
+              )}
+            </div>
+
+            <aside className="file-aside">
+              <dl className="file-facts">
+                <dt>City</dt>
+                <dd>{location || "—"}</dd>
+                <dt>Website</dt>
+                <dd>
+                  {entry.website ? (
+                    <a
+                      href={`https://${entry.website}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-all"
+                    >
+                      {entry.website}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+                <dt>Stamped</dt>
+                <dd>{formatStamp(entry.createdAt, entry.timezone).date}</dd>
+                <dt>Waiting</dt>
+                <dd>{elapsed(entry.createdAt)}</dd>
+                <dt>Status</dt>
+                <dd>{status}</dd>
+              </dl>
+
+              {entry.tags.length > 0 && (
+                <div>
+                  <h2 className="file-h3">Stack</h2>
+                  <div className="file-chips">
+                    {entry.tags.map((tag) => (
+                      <span key={tag} className="file-chip">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {entry.benefits.length > 0 && (
+                <div>
+                  <h2 className="file-h3">Benefits</h2>
+                  <div className="file-chips">
+                    {entry.benefits.map((benefit) => (
+                      <span key={benefit} className="file-chip">
+                        {benefit}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <p className="text-xs leading-relaxed text-muted">
+                The number and the stamp are not editable — they are the two facts the register
+                asserts. Everything else about the role can be corrected.
+              </p>
+            </aside>
+          </div>
+        ) : moments.length > 0 ? (
+          <ol className="file-timeline">
+            {moments.map((moment) => {
+              const { date, time } = formatStamp(moment.at, moment.zone);
+              return (
+                <li key={moment.key}>
+                  <span className="file-timeline-when">
+                    {date} {time}
+                  </span>
+                  <span>{moment.what}</span>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <div className="file-empty">Nothing has happened to this entry since it was stamped.</div>
+        )}
+      </article>
+    </div>
   );
 }
 
-export default async function EntryPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function EntryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string; stamped?: string }>;
+}) {
+  const [{ id }, { tab, stamped }] = await Promise.all([params, searchParams]);
 
   return (
     <>
@@ -284,7 +316,7 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
           </Placeholder>
         }
       >
-        <Sheet id={id} />
+        <Sheet id={id} tab={tab === "timeline" ? "timeline" : "job"} stamped={stamped === "1"} />
       </Suspense>
     </>
   );

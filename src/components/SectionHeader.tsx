@@ -34,7 +34,7 @@ export type SectionKey =
 export const SECTIONS: Record<SectionKey, { eyebrow: string; title: string; lede?: string }> = {
   docket: {
     eyebrow: "Personal register · kept by you",
-    title: "Your docket",
+    title: "Today",
     lede: "Where the search stands today, and the one thing worth doing next. Every application gets a number and a stamp with the local date and time it was sent.",
   },
   applications: {
@@ -50,6 +50,7 @@ export const SECTIONS: Record<SectionKey, { eyebrow: string; title: string; lede
   board: {
     eyebrow: "Proceedings",
     title: "Board",
+    lede: "Drag a card to another column, or use Move. Dropping it on the closing column files it as rejected.",
   },
   calendar: {
     eyebrow: "Hearings",

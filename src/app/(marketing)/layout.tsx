@@ -10,7 +10,7 @@ import { LegalFooter } from "@/components/legal/LegalFooter";
  */
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen px-5 pt-8 pb-16">
+    <div className="min-h-screen overflow-x-clip px-5 pt-8 pb-16">
       <div className="mx-auto max-w-[1080px]">
         <nav className="mb-10 flex flex-wrap items-center justify-between gap-4">
           <Link href="/" className="text-xl font-bold tracking-[-0.02em] no-underline">

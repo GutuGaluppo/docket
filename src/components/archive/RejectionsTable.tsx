@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import Link from "next/link";
 
 import type { Rejection } from "@/server/db/queries/rejections";
@@ -10,96 +9,79 @@ import { Stamp } from "@/components/docket/Stamp";
 import { ReopenButton } from "./ReopenButton";
 
 /**
- * The archive reads like the register, with two columns the register has no use
- * for: how far the application got, and when the answer came. Sorting is not
- * offered — an archive has one useful order, most recent refusal first, and a
- * sortable one would invite rereading it.
+ * The archive reads like the register, with two things the register has no use
+ * for: how far the application got, and when the answer came. Each refusal is
+ * a card rather than a table row so that what the company said sits under it,
+ * in its own words, instead of in a row of its own. Sorting is not offered — an
+ * archive has one useful order, most recent refusal first.
  */
 export function RejectionsTable({ rejections }: { rejections: readonly Rejection[] }) {
   return (
-    <table className="docket-table">
-      <thead>
-        <tr>
-          <th>Nº</th>
-          <th>Company</th>
-          <th>Position</th>
-          <th>Reached</th>
-          <th>Filed</th>
-          <th>
-            <span className="sr-only">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rejections.map((rejection) => (
-          <Fragment key={rejection.id}>
-            <tr className={rejection.rejectionNote ? "docket-row-with-note" : undefined}>
-              <td className="docket-cell-number" data-label="Nº">
-                {protocolNumber(rejection.protocolNumber)}
-              </td>
-              <td className="font-semibold" data-label="Company">
-                <span className="flex items-center gap-3">
-                  <CompanyLogo company={rejection.company} website={rejection.website} />
-                  <span>{rejection.company}</span>
-                </span>
-              </td>
-              <td className="text-sm text-muted" data-label="Position">
-                {rejection.position}
-                {rejection.tags.length > 0 && (
-                  <span className="mt-2 flex max-w-[240px] flex-wrap gap-1.5">
-                    {rejection.tags.slice(0, 4).map((tag) => (
-                      <span key={tag} className="tag">
-                        {tag}
-                      </span>
-                    ))}
+    <div className="flex flex-col gap-3">
+      {rejections.map((rejection) => {
+        const label = `${rejection.company} — ${rejection.position}`;
+        const place = [rejection.city, rejection.country].filter(Boolean).join(", ");
+
+        return (
+          <article key={rejection.id} className="arc-row">
+            <div className="arc-main">
+              <span className="reg-no">{protocolNumber(rejection.protocolNumber)}</span>
+
+              <span className="arc-who">
+                <CompanyLogo company={rejection.company} website={rejection.website} />
+                <span className="min-w-0">
+                  <Link href={`/applications/${rejection.id}`} className="arc-company">
+                    {rejection.company}
+                  </Link>
+                  <span className="arc-role">
+                    {rejection.position}
+                    {place ? ` · ${place}` : ""}
                   </span>
-                )}
-              </td>
-              <td className="text-sm text-muted" data-label="Reached">
-                <b className="block text-base font-semibold text-ink">
-                  {rejection.rejectedAtStage ?? "—"}
-                </b>
+                  {rejection.tags.length > 0 && (
+                    <span className="arc-tags">{rejection.tags.slice(0, 4).join(" · ")}</span>
+                  )}
+                </span>
+              </span>
+
+              <span className="arc-reached">
+                <b>{rejection.rejectedAtStage ?? "—"}</b>
                 {howFarItGot(rejection.interviewCount)}
-              </td>
-              <td data-label="Filed">
+              </span>
+
+              <span className="arc-stamp">
                 <Stamp
                   at={rejection.rejectedAt}
                   timezone={rejection.timezone}
                   status={rejection.rejectedAtStage}
                   rejected
-                  size={104}
+                  size={96}
                 />
-                <span className="mt-2 block font-mono text-[11px] text-muted">
+                <span className="arc-delay">
                   {answerDelay(rejection.createdAt, rejection.rejectedAt)}
                 </span>
-              </td>
-              <td data-label="Actions">
-                <span className="flex flex-wrap items-center gap-3">
-                  <Link href={`/applications/${rejection.id}/edit`} className="link-quiet">
-                    Edit
-                  </Link>
-                  <ReopenButton
-                    id={rejection.id}
-                    label={`${rejection.company} — ${rejection.position}`}
-                  />
-                  <DeleteEntryButton
-                    id={rejection.id}
-                    label={`${rejection.company} — ${rejection.position}`}
-                  />
-                </span>
-              </td>
-            </tr>
+              </span>
+
+              <span className="arc-actions">
+                <Link href={`/applications/${rejection.id}/edit`} className="act act--small">
+                  Edit
+                </Link>
+                <ReopenButton id={rejection.id} label={label} className="act act--small" />
+                <DeleteEntryButton
+                  id={rejection.id}
+                  label={label}
+                  className="act act--small act--danger"
+                />
+              </span>
+            </div>
+
             {rejection.rejectionNote && (
-              <tr className="docket-note">
-                <td colSpan={6}>
-                  <span className="eyebrow mb-1 block text-[10px] text-stamp">What they said</span>
-                  {rejection.rejectionNote}
-                </td>
-              </tr>
+              <p className="arc-note">
+                <b>What they said.</b> {rejection.rejectionNote}
+              </p>
             )}
-          </Fragment>
-        ))}
-      </tbody>
-    </table>
+          </article>
+        );
+      })}
+    </div>
   );
 }

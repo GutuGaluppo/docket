@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { SectionHeader } from "@/components/SectionHeader";
 import { RejectionsTable } from "@/components/archive/RejectionsTable";
-import { FiguresSkeleton, TableSkeleton } from "@/components/Skeleton";
+import { Bar, FiguresSkeleton, Placeholder } from "@/components/Skeleton";
 import { doorRate } from "@/lib/rejection";
 import { archiveQuerySchema } from "@/lib/validation/rejection";
 import { requireScope } from "@/server/auth/session";
@@ -17,32 +17,15 @@ import {
 
 export const metadata: Metadata = { title: "Archive" };
 
+/** The three counts as one sentence, the way the prototype reads them. */
 async function Figures({ counts }: { counts: Promise<RejectionCounts> }) {
   const filed = await counts;
 
   return (
-    <>
-      <div>
-        <b className="block text-2xl leading-none font-bold">
-          {String(filed.total).padStart(2, "0")}
-        </b>
-        <span className="text-[10px] tracking-[0.14em] text-muted uppercase">Filed</span>
-      </div>
-      <div>
-        <b className="block text-2xl leading-none font-bold">
-          {String(filed.beforeAnyInterview).padStart(2, "0")}
-        </b>
-        <span className="text-[10px] tracking-[0.14em] text-muted uppercase">
-          Before any interview
-        </span>
-      </div>
-      <div>
-        <b className="block text-2xl leading-none font-bold">
-          {String(filed.thisMonth).padStart(2, "0")}
-        </b>
-        <span className="text-[10px] tracking-[0.14em] text-muted uppercase">This month</span>
-      </div>
-    </>
+    <p className="arc-figures">
+      <b>{filed.total}</b> filed, {filed.beforeAnyInterview} before any interview, {filed.thisMonth}{" "}
+      this month
+    </p>
   );
 }
 
@@ -57,9 +40,8 @@ async function DoorRate({ counts }: { counts: Promise<RejectionCounts> }) {
   if (atTheDoor === null) return null;
 
   return (
-    <p className="mt-5 max-w-[60ch] border-l-2 border-rule pl-4 text-sm text-muted">
-      <b className="font-mono text-ink">{atTheDoor}%</b> of the refusals came before a single
-      interview was booked
+    <p className="mt-5 max-w-[60ch] text-[15px] leading-relaxed">
+      <b>{atTheDoor}%</b> of the refusals came before a single interview was booked
       {atTheDoor >= 50
         ? " — that is a screening problem, not a volume problem."
         : " — most of these got as far as a conversation."}
@@ -79,9 +61,8 @@ async function Filed({
   if (rows.length > 0) return <RejectionsTable rejections={rows} />;
 
   return (
-    <div className="rounded-[3px] border border-dashed border-rule bg-card px-6 py-12 text-center">
-      <p className="eyebrow mb-2.5 text-stamp">Empty archive</p>
-      <p className="text-base text-muted">
+    <div className="rounded-xl border-2 border-dashed border-rule px-6 py-10 text-center">
+      <p className="text-base">
         {filed.total === 0 ? (
           <>
             Nothing has been refused yet. When it happens, file it from the{" "}
@@ -126,8 +107,8 @@ export default async function ArchivePage({
       <SectionHeader
         section="archive"
         aside={
-          <div className="flex gap-6 font-mono">
-            <Suspense fallback={<FiguresSkeleton count={3} label="the counters" />}>
+          <div>
+            <Suspense fallback={<FiguresSkeleton count={1} label="the counters" />}>
               <Figures counts={counts} />
             </Suspense>
           </div>
@@ -138,32 +119,38 @@ export default async function ArchivePage({
         <DoorRate counts={counts} />
       </Suspense>
 
-      <div className="my-8 mb-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-6 mb-4 flex flex-wrap items-center justify-between gap-3">
         <form
           method="get"
           action="/archive"
-          className="flex items-center gap-2"
+          role="search"
+          className="flex min-w-0 flex-[0_1_420px]"
           suppressHydrationWarning
         >
           <input
             type="search"
             name="q"
             defaultValue={query.q}
-            className="min-w-[240px] rounded-[2px] border border-rule bg-sheet px-3 py-2 font-mono text-[13px] focus:border-stamp focus:outline-none"
+            className="reg-search"
             placeholder="Search company, position, stack or city"
             aria-label="Search the archive"
             suppressHydrationWarning
           />
-          <button type="submit" className="link-quiet" suppressHydrationWarning>
-            Search
-          </button>
         </form>
         <Link href="/applications" className="link-quiet">
           Back to the register
         </Link>
       </div>
 
-      <Suspense fallback={<TableSkeleton rows={4} label="the archive" />}>
+      <Suspense
+        fallback={
+          <Placeholder label="the archive" className="flex flex-col gap-3">
+            <Bar className="h-28 w-full" />
+            <Bar className="h-28 w-full" />
+            <Bar className="h-28 w-full" />
+          </Placeholder>
+        }
+      >
         <Filed rejections={rejections} counts={counts} />
       </Suspense>
     </>

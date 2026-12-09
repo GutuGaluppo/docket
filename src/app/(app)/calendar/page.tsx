@@ -4,6 +4,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 
 import { SectionHeader } from "@/components/SectionHeader";
+import { ComingUp } from "@/components/calendar/ComingUp";
 import { MonthGrid } from "@/components/calendar/MonthGrid";
 import { ScheduleForm } from "@/components/calendar/ScheduleForm";
 import { SubscribeCard } from "@/components/calendar/SubscribeCard";
@@ -54,6 +55,13 @@ async function Month({
   return <MonthGrid month={month} interviews={await interviews} today={new Date()} />;
 }
 
+async function Upcoming({ interviews }: { interviews: Promise<ScheduledInterview[]> }) {
+  return <ComingUp interviews={await interviews} />;
+}
+
+/** How far ahead "Coming up" looks. Past a quarter it is planning, not a list. */
+const UPCOMING_DAYS = 90;
+
 async function Subscribe({ feedUrl }: { feedUrl: Promise<string> }) {
   return <SubscribeCard feedUrl={await feedUrl} />;
 }
@@ -73,6 +81,13 @@ export default async function CalendarPage({
   to.setUTCDate(to.getUTCDate() + 14);
 
   const interviews = requireScope().then((scope) => listInterviews(scope, { from, to }));
+  const now = new Date();
+  const upcoming = requireScope().then((scope) =>
+    listInterviews(scope, {
+      from: now,
+      to: new Date(now.getTime() + UPCOMING_DAYS * 24 * 60 * 60 * 1000),
+    }),
+  );
 
   const options: Promise<Option[]> = requireScope()
     .then((scope) => listEntries(scope, { sort: "createdAt", direction: "desc" }))
@@ -99,34 +114,49 @@ export default async function CalendarPage({
 
   return (
     <>
-      {/* The month and its arrows come from the query string, not the
-          database, so the calendar can be paged before anything has loaded. */}
-      <SectionHeader
-        section="calendar"
-        aside={
-          <nav className="flex items-center gap-4 font-mono text-xs">
-            <Link href={{ pathname: "/calendar", query: { m: monthParam(shift(month, -1)) } }}>
-              ← Prev
-            </Link>
-            <span className="tracking-[0.08em] text-muted uppercase">{monthLabel}</span>
-            <Link href={{ pathname: "/calendar", query: { m: monthParam(shift(month, 1)) } }}>
-              Next →
-            </Link>
-          </nav>
-        }
-      />
+      <SectionHeader section="calendar" />
 
       <div className="mt-6 flex flex-col gap-6">
-        <Suspense
-          fallback={
-            <Placeholder label="the entries to schedule against" className="flex flex-col gap-3">
-              <Bar className="h-3 w-32" />
-              <Bar className="h-10 w-full" />
-            </Placeholder>
-          }
-        >
-          <Schedule options={options} />
-        </Suspense>
+        <div className="flex flex-wrap items-start gap-2.5">
+          <Suspense
+            fallback={
+              <Placeholder label="the entries to schedule against">
+                <Bar className="h-11 w-52" />
+              </Placeholder>
+            }
+          >
+            <Schedule options={options} />
+          </Suspense>
+          <Suspense
+            fallback={
+              <Placeholder label="the subscription link">
+                <Bar className="h-11 w-44" />
+              </Placeholder>
+            }
+          >
+            <Subscribe feedUrl={feedUrl} />
+          </Suspense>
+        </div>
+
+        {/* The month and its arrows come from the query string, not the
+            database, so the calendar can be paged before anything has loaded. */}
+        <nav className="cal-nav" aria-label="Month">
+          <Link
+            className="act"
+            href={{ pathname: "/calendar", query: { m: monthParam(shift(month, -1)) } }}
+          >
+            ← Prev
+          </Link>
+          <h2 className="cal-month" aria-live="polite">
+            {monthLabel}
+          </h2>
+          <Link
+            className="act"
+            href={{ pathname: "/calendar", query: { m: monthParam(shift(month, 1)) } }}
+          >
+            Next →
+          </Link>
+        </nav>
 
         <Suspense fallback={<MonthSkeleton />}>
           <Month month={month} interviews={interviews} />
@@ -134,13 +164,13 @@ export default async function CalendarPage({
 
         <Suspense
           fallback={
-            <Placeholder label="the subscription link" className="flex items-center gap-3">
-              <Bar className="h-9 w-44" />
-              <Bar className="h-3 w-56" />
+            <Placeholder label="the interviews coming up" className="flex flex-col gap-2">
+              <Bar className="h-4 w-28" />
+              <Bar className="h-16 w-full max-w-[820px]" />
             </Placeholder>
           }
         >
-          <Subscribe feedUrl={feedUrl} />
+          <Upcoming interviews={upcoming} />
         </Suspense>
       </div>
     </>

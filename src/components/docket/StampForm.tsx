@@ -155,7 +155,7 @@ export function StampForm() {
           by being the record: the number the register assigned, the stamp, and
           every field as it was stored — including the ones a pasted link wrote.
         */
-        router.push(`/applications/${result.id}`);
+        router.push(`/applications/${result.id}?stamped=1`);
       } else {
         setServerError(result.error);
       }
@@ -187,7 +187,7 @@ export function StampForm() {
       noValidate
       data-form-type="other"
       suppressHydrationWarning
-      className="panel panel-pad mt-6"
+      className="new-form"
     >
       <DraftReview filled={marked} sources={sources} onAccept={clearMarks} />
 
@@ -284,23 +284,25 @@ export function StampForm() {
         </div>
       </div>
 
-      <div
-        className="mt-5 flex flex-wrap items-center gap-3.5 border-t border-dashed border-rule pt-4"
-        suppressHydrationWarning
-      >
-        <button type="submit" className="btn" disabled={pending} suppressHydrationWarning>
+      <div className="mt-6 flex flex-wrap items-center gap-3.5" suppressHydrationWarning>
+        <button
+          type="submit"
+          className="act act--solid act--stamp"
+          disabled={pending}
+          suppressHydrationWarning
+        >
           {pending ? "Stamping…" : "Stamp application"}
         </button>
         {firstError ? (
-          <span role="alert" className="font-mono text-xs text-flag">
+          <span role="alert" className="text-[13px] font-semibold text-flag">
             {firstError}
           </span>
         ) : marked.length > 0 ? (
-          <span className="font-mono text-xs text-mark-ink">
+          <span className="text-[13px] font-semibold text-mark-ink">
             Read the highlighted fields — they were filled from the link, not by you.
           </span>
         ) : (
-          <span className="font-mono text-xs text-muted">
+          <span className="text-[13px] text-muted">
             The date and time are recorded automatically.
           </span>
         )}

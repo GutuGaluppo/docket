@@ -38,7 +38,7 @@ const GROUPS: ReadonlyArray<{ label: string; items: readonly Item[] }> = [
   {
     label: "Register",
     items: [
-      { href: "/docket", label: "Docket", icon: "docket" },
+      { href: "/docket", label: "Today", icon: "docket" },
       { href: "/applications", label: "Applications", icon: "applications" },
       { href: "/board", label: "Board", icon: "board" },
       { href: "/calendar", label: "Calendar", icon: "calendar" },
@@ -46,10 +46,20 @@ const GROUPS: ReadonlyArray<{ label: string; items: readonly Item[] }> = [
     ],
   },
   ...(CV_ANALYSIS_ENABLED
-    ? [{ label: "Preparation", items: [{ href: "/cv" as Route, label: "CV", icon: "cv" as IconName }] }]
+    ? [
+        {
+          label: "Preparation",
+          items: [{ href: "/cv" as Route, label: "CV", icon: "cv" as IconName }],
+        },
+      ]
     : []),
-  { label: "Findings", items: [{ href: "/analytics", label: "Analytics", icon: "analytics" }] },
-  { label: "Records", items: [{ href: "/docket/import", label: "Import", icon: "import" }] },
+  {
+    label: "More",
+    items: [
+      { href: "/analytics", label: "Analytics", icon: "analytics" },
+      { href: "/docket/import", label: "Import", icon: "import" },
+    ],
+  },
 ];
 
 const SETTINGS: Item = { href: "/settings", label: "Settings", icon: "settings" };
@@ -58,12 +68,16 @@ const ITEMS: readonly Item[] = [...GROUPS.flatMap((group) => group.items), SETTI
 
 /**
  * A section owns its own sub-paths, so correcting an entry keeps the register
- * marked. Import is the exception: it lives under `/docket` in the URL but is
- * its own section, so the register only claims the paths that are not it.
+ * marked. Today is the exception: it lives at `/docket`, and so do Import and
+ * the new-entry form, which are not Today. Import has its own item; the form
+ * has the solid button instead, so no item is marked while it is open.
  */
+const NOT_TODAY = ["/docket/new"];
+
 export function isCurrent(pathname: string, href: string): boolean {
   const owned = pathname === href || pathname.startsWith(`${href}/`);
   if (href !== "/docket") return owned;
+  if (NOT_TODAY.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return false;
   return owned && !ITEMS.some((item) => item.href !== href && pathname.startsWith(item.href));
 }
 
@@ -173,9 +187,12 @@ export function AppShell({
   }
 
   const current = ITEMS.find((item) => isCurrent(pathname, item.href));
+  // The new-entry form has no nav item (it is the solid button), so it names
+  // itself rather than falling back to the product name.
+  const section = current?.label ?? (pathname === "/docket/new" ? "New entry" : "Docket");
 
   return (
-    <PageTitleProvider fallback={current?.label ?? "Docket"}>
+    <PageTitleProvider fallback={section}>
       <div
         className="shell"
         data-rail={rail ? "true" : undefined}
@@ -200,7 +217,11 @@ export function AppShell({
             </button>
           </div>
 
-          <Link href="/docket/new" className="new-entry">
+          <Link
+            href="/docket/new"
+            className="new-entry"
+            aria-current={pathname === "/docket/new" ? "page" : undefined}
+          >
             <SectionIcon name="plus" />
             <span className="nav-label">New entry</span>
           </Link>
@@ -246,7 +267,7 @@ export function AppShell({
               <SectionIcon name="menu" />
             </button>
 
-            <TopbarTitles section={current?.label ?? "Docket"} />
+            <TopbarTitles section={section} />
 
             <div className="topbar-tools">
               <button

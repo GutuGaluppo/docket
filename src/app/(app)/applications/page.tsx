@@ -3,8 +3,8 @@ import { Fragment, Suspense } from "react";
 import Link from "next/link";
 
 import { SectionHeader } from "@/components/SectionHeader";
-import { EntriesTable } from "@/components/docket/EntriesTable";
-import { Bar, Placeholder, TableSkeleton } from "@/components/Skeleton";
+import { RegisterRow } from "@/components/docket/RegisterRow";
+import { Bar, Placeholder } from "@/components/Skeleton";
 import type { ExportFormat } from "@/lib/export/entries";
 import { listQuerySchema, type ListQuery } from "@/lib/validation/entry";
 import {
@@ -46,7 +46,7 @@ async function Tabs({ counts, query }: { counts: Promise<EntryCounts>; query: Li
   const totals = await counts;
 
   return (
-    <nav className="tabs" aria-label="Filter the register">
+    <nav className="pills" aria-label="Filter the register">
       {TABS.map((tab) => (
         <Link
           key={tab.filter}
@@ -57,11 +57,48 @@ async function Tabs({ counts, query }: { counts: Promise<EntryCounts>; query: Li
               ...(tab.filter !== "open" ? { filter: tab.filter } : {}),
             },
           }}
-          className="tab"
+          className="pill-link"
           aria-current={query.filter === tab.filter ? "page" : undefined}
         >
           {tab.label}
-          <span className="tab-count">{totals[tab.count]}</span>
+          <span className="pill-count">{totals[tab.count]}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * The three orders anyone actually reads a register in. Column headers used to
+ * carry six sort links; a list of rows has no headers, and nobody sorted by
+ * stack.
+ */
+const SORTS: ReadonlyArray<{ label: string; sort: ListQuery["sort"]; dir: ListQuery["dir"] }> = [
+  { label: "Newest", sort: "createdAt", dir: "desc" },
+  { label: "Oldest", sort: "createdAt", dir: "asc" },
+  { label: "Company", sort: "company", dir: "asc" },
+];
+
+function SortLinks({ query }: { query: ListQuery }) {
+  return (
+    <nav className="flex flex-wrap items-center gap-3" aria-label="Sort the register">
+      <span className="eyebrow text-muted">Sort</span>
+      {SORTS.map((option) => (
+        <Link
+          key={option.label}
+          href={{
+            pathname: "/applications",
+            query: {
+              ...(query.q ? { q: query.q } : {}),
+              ...(query.filter !== "open" ? { filter: query.filter } : {}),
+              sort: option.sort,
+              dir: option.dir,
+            },
+          }}
+          className="sort-link"
+          aria-current={query.sort === option.sort && query.dir === option.dir ? "true" : undefined}
+        >
+          {option.label}
         </Link>
       ))}
     </nav>
@@ -119,10 +156,18 @@ async function Register({
 }) {
   const [rows, totals] = await Promise.all([entries, counts]);
 
-  if (rows.length > 0) return <EntriesTable entries={rows} query={query} />;
+  if (rows.length > 0) {
+    return (
+      <div className="reg-list">
+        {rows.map((entry) => (
+          <RegisterRow key={entry.id} entry={entry} />
+        ))}
+      </div>
+    );
+  }
 
   return (
-    <div className="panel panel-pad rise text-center">
+    <div className="panel panel-pad text-center">
       <p className="eyebrow mb-2.5 text-stamp">Nothing here</p>
       <p className="text-base text-muted">
         {totals.total === 0 ? (
@@ -195,28 +240,19 @@ export default async function ApplicationsPage({
       />
 
       <div className="mt-6 flex flex-col gap-5">
-        <Suspense
-          fallback={
-            <Placeholder label="the filters">
-              <Bar className="h-9 w-64" />
-            </Placeholder>
-          }
-        >
-          <Tabs counts={counts} query={query} />
-        </Suspense>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <form
             method="get"
             action="/applications"
-            className="flex items-center gap-2"
+            className="flex min-w-0 flex-[1_1_320px]"
+            role="search"
             suppressHydrationWarning
           >
             <input
               type="search"
               name="q"
               defaultValue={query.q}
-              className="min-w-60 rounded-lg border border-rule bg-sheet px-3.5 py-2 font-mono text-[13px] transition-colors focus:border-stamp focus:outline-none"
+              className="reg-search"
               placeholder="Search company, position, stack or city"
               aria-label="Search your applications"
               suppressHydrationWarning
@@ -224,10 +260,20 @@ export default async function ApplicationsPage({
             <input type="hidden" name="sort" value={query.sort} />
             <input type="hidden" name="dir" value={query.dir} />
             <input type="hidden" name="filter" value={query.filter} />
-            <button type="submit" className="link-quiet" suppressHydrationWarning>
-              Search
-            </button>
           </form>
+          <Suspense
+            fallback={
+              <Placeholder label="the filters">
+                <Bar className="h-11 w-72" />
+              </Placeholder>
+            }
+          >
+            <Tabs counts={counts} query={query} />
+          </Suspense>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SortLinks query={query} />
           <Suspense
             fallback={
               <Placeholder label="the export links">
@@ -239,7 +285,15 @@ export default async function ApplicationsPage({
           </Suspense>
         </div>
 
-        <Suspense fallback={<TableSkeleton label="the register" />}>
+        <Suspense
+          fallback={
+            <Placeholder label="the register" className="flex flex-col gap-2.5">
+              <Bar className="h-20 w-full" />
+              <Bar className="h-20 w-full" />
+              <Bar className="h-20 w-full" />
+            </Placeholder>
+          }
+        >
           <Register entries={entries} counts={counts} query={query} />
         </Suspense>
       </div>

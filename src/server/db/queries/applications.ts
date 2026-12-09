@@ -295,6 +295,19 @@ export async function createEntry(
  * could in theory claim the same number; the unique index on
  * (user_id, protocol_number) is what stops it becoming a duplicate.
  */
+/**
+ * The number the next stamp will get, for the new-entry page to show before it
+ * is pressed. Read-only and advisory: `createEntry` assigns the real number in
+ * the same statement as the insert, so two tabs can never share one.
+ */
+export async function getNextProtocolNumber(scope: Scope): Promise<number> {
+  const [highest] = await db
+    .select({ max: sql<number>`coalesce(max(${applications.protocolNumber}), 0)` })
+    .from(applications)
+    .where(scope.owned(applications.userId));
+  return Number(highest?.max ?? 0) + 1;
+}
+
 export async function createEntries(
   scope: Scope,
   rows: readonly NewEntryInput[],

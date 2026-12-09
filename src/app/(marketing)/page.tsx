@@ -3,6 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 
 import { HeroDetector } from "@/components/marketing/HeroDetector";
+import { RegisterDemo } from "@/components/marketing/RegisterDemo";
 import { Reveal } from "@/components/marketing/Reveal";
 import { StepArt, type Step } from "@/components/marketing/StepArt";
 import { Stamp } from "@/components/docket/Stamp";
@@ -128,129 +129,183 @@ export default async function LandingPage() {
       />
 
       {/* ── hero ─────────────────────────────────────────────────────────── */}
-      <section className="grid items-start gap-10 border-b-2 border-ink pb-14 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
+      {/*
+        The headline arrives line by line and stops; the register beside it
+        then plays its one sequence. Nothing else on the page moves until it is
+        scrolled to.
+      */}
+      <section className="flex flex-col gap-12 pt-2 pb-16 lg:gap-14 lg:pt-6 lg:pb-24">
         <div className="flex flex-col gap-6">
-          <p className="eyebrow text-stamp">Personal register</p>
-          <h1 className="text-[clamp(var(--text-3xl),6.5vw,var(--text-6xl))] leading-[0.98] font-bold tracking-[-0.03em] text-balance">
-            Every application you send, on the record.
-          </h1>
-          <p className="max-w-[48ch] text-md text-muted">
-            <b className="font-semibold text-ink">Drop the job link. We track the rest.</b> Every
-            application gets its own number, date, time — and the tech stack, tagged automatically.
-            No spreadsheets, no manual work. Just a simple list of everywhere you&rsquo;ve applied.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <Link href="/sign-in" className="btn no-underline">
-              {CTA}
-            </Link>
-            <span className="font-mono text-xs text-muted">
-              Free forever for the register itself.
+          <p className="eyebrow landing-after text-stamp">Personal register · Nº 001</p>
+          <h1 className="landing-title">
+            <span className="landing-line">
+              <span style={{ "--d": "60ms" } as React.CSSProperties}>Every application</span>
             </span>
-          </div>
-
-          {/*
-            An example entry, exactly as the app renders it. The company is
-            invented, like the ones in the screenshots below: this page is
-            public, and a real third-party name here would imply an association
-            that does not exist.
-          */}
-          <div className="mt-2 flex items-start gap-4 rounded-[3px] border border-rule bg-card p-4 shadow-paper">
-            <span className="font-mono text-xs text-muted">001</span>
-            <div className="flex-1">
-              <p className="font-semibold">Meridian Labs</p>
-              <p className="text-sm text-muted">Senior Frontend Developer</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {["React", "TypeScript", "Next.js"].map((tag) => (
-                  <span key={tag} className="tag">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <Stamp
-              at={new Date("2026-08-16T23:41:00Z")}
-              timezone="UTC"
-              status="Interviewing"
-              size={104}
-            />
-          </div>
+            <span className="landing-line">
+              <span style={{ "--d": "150ms" } as React.CSSProperties}>
+                you send, on the <span className="text-stamp">record.</span>
+              </span>
+            </span>
+          </h1>
         </div>
 
-        <div className="rounded-[3px] border border-rule bg-card p-5 shadow-paper">
-          <HeroDetector />
+        <div className="grid items-start gap-12 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
+          <div className="flex flex-col gap-7 lg:pt-14">
+            <p
+              className="landing-after max-w-[42ch] text-md text-muted"
+              style={{ "--d": "360ms" } as React.CSSProperties}
+            >
+              <b className="font-semibold text-ink">Drop the job link. We track the rest.</b> Every
+              application gets its own number, date, time — and the tech stack, tagged
+              automatically. No spreadsheets, no manual work. Just a simple list of everywhere
+              you&rsquo;ve applied.
+            </p>
+
+            <div
+              className="landing-after flex flex-wrap items-center gap-x-5 gap-y-3"
+              style={{ "--d": "440ms" } as React.CSSProperties}
+            >
+              <Link href="/sign-in" className="btn no-underline">
+                {CTA}
+              </Link>
+              <span className="font-mono text-xs text-muted">
+                Free forever for the register itself.
+              </span>
+            </div>
+          </div>
+
+          <div
+            className="landing-after min-w-0 pb-8"
+            style={{ "--d": "300ms" } as React.CSSProperties}
+          >
+            <RegisterDemo />
+          </div>
         </div>
       </section>
 
-      {/* ── how it works ─────────────────────────────────────────────────── */}
-      <Reveal>
-        <section className="border-b border-rule py-14">
-          <p className="eyebrow mb-2 text-stamp">How it works</p>
-          <h2 className="mb-3 text-[clamp(var(--text-2xl),4vw,var(--text-4xl))] leading-tight font-bold tracking-[-0.02em]">
-            Three steps, in this order
-          </h2>
-          <p className="mb-10 max-w-[54ch] text-md text-muted">
-            From the tab you already have open to a numbered line in your register. Nothing in
-            between gets typed twice.
-          </p>
+      <div className="ledger mb-4">
+        {[
+          ["Numbered", "Every entry takes the next number"],
+          ["Stamped", "Local date and time, never editable"],
+          ["Tagged", "About a hundred technologies recognised"],
+          ["Yours", "CSV and JSON export on every plan"],
+        ].map(([title, body]) => (
+          <div key={title}>
+            <p className="eyebrow text-stamp">{title}</p>
+            <p className="mt-1.5 text-sm text-muted">{body}</p>
+          </div>
+        ))}
+      </div>
 
-          {/* Each step is a card with its own number tacked to the top edge, so
-              the sequence is readable at a glance instead of being three
-              paragraphs that happen to sit side by side. */}
-          <ol className="grid list-none gap-5 p-0 sm:grid-cols-3">
+      {/* ── how it works ─────────────────────────────────────────────────── */}
+      <Reveal className="reveal--stagger">
+        <section className="py-20 lg:py-28">
+          <div className="reveal-item mb-12 grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-end">
+            <div>
+              <p className="eyebrow mb-3 text-stamp">How it works</p>
+              <h2 className="display-2">Three steps, in this order</h2>
+            </div>
+            <p className="max-w-[46ch] text-md text-muted lg:justify-self-end">
+              From the tab you already have open to a numbered line in your register. Nothing in
+              between gets typed twice.
+            </p>
+          </div>
+
+          <ol className="m-0 list-none border-b border-rule p-0">
             {STEPS.map((step, index) => (
               <li
                 key={step.title}
-                className="relative flex flex-col gap-3 rounded-[3px] border border-rule bg-card p-6 pt-7 shadow-paper"
+                className="clause reveal-item"
+                style={{ "--d": `${[80, 180, 260][index]}ms` } as React.CSSProperties}
               >
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-3 left-6 rounded-[2px] border border-stamp bg-card px-2 py-0.5 font-mono text-[11px] font-bold tracking-[0.12em] text-stamp"
-                >
+                <span aria-hidden="true" className="clause-no">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <StepArt step={step.art} />
-                <h3 className="text-lg font-bold tracking-[-0.01em]">{step.title}</h3>
-                <p className="text-sm text-muted">{step.body}</p>
+                <div className="flex max-w-[52ch] flex-col gap-2">
+                  <h3 className="text-xl font-bold tracking-[-0.02em]">{step.title}</h3>
+                  <p className="text-md text-muted">{step.body}</p>
+                </div>
+                <div className="rounded-[3px] border border-rule bg-card p-4 shadow-paper">
+                  <StepArt step={step.art} />
+                </div>
               </li>
             ))}
           </ol>
         </section>
       </Reveal>
 
-      {/* ── what you see ─────────────────────────────────────────────────── */}
+      {/* ── try it ───────────────────────────────────────────────────────── */}
+      {/*
+        The detector gets a band of its own: it is the product running in the
+        visitor's tab, and it deserves more than a corner of the hero.
+      */}
       <Reveal>
-        <section className="border-b border-rule py-14">
-          <p className="eyebrow mb-2 text-stamp">What you get to see</p>
-          <h2 className="mb-3 text-2xl font-bold tracking-[-0.015em]">
-            The register, and the shape of the search
-          </h2>
-          <p className="mb-8 max-w-[58ch] text-sm text-muted">
-            Direct captures of the app. Nothing staged, nothing angled — the entries below are
-            illustrative, the interface is exactly what you get.
-          </p>
+        <section className="band-bleed border-y border-rule bg-folder py-20 lg:py-24">
+          <div className="mx-auto grid max-w-[1080px] gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+            <div className="flex flex-col gap-4">
+              <p className="eyebrow text-stamp">Try it here</p>
+              <h2 className="display-2">Paste any job ad.</h2>
+              <p className="max-w-[40ch] text-md text-muted">
+                The same detector the app uses, running in this tab. Edit the sample or paste a real
+                ad — nothing you type here is sent anywhere.
+              </p>
+            </div>
+            <div className="rounded-[4px] border border-rule bg-sheet p-5 shadow-paper sm:p-6">
+              <HeroDetector />
+            </div>
+          </div>
+        </section>
+      </Reveal>
 
-          <div className="grid gap-8 lg:grid-cols-2">
-            {SHOTS.map((shot) => (
-              <figure key={shot.src} className="m-0 flex flex-col gap-2">
+      {/* ── what you see ─────────────────────────────────────────────────── */}
+      <Reveal className="reveal--stagger">
+        <section className="py-20 lg:py-28">
+          <div className="reveal-item mb-12 max-w-[60ch]">
+            <p className="eyebrow mb-3 text-stamp">What you get to see</p>
+            <h2 className="display-2">The register, and the shape of the search</h2>
+            <p className="mt-4 text-md text-muted">
+              Direct captures of the app. Nothing staged, nothing angled — the entries below are
+              illustrative, the interface is exactly what you get.
+            </p>
+          </div>
+
+          {/* Two sheets of unequal width, the second laid over the corner of the
+              first, so the pair reads as documents on a desk rather than a
+              gallery grid. */}
+          <div className="flex flex-col gap-10 lg:gap-0">
+            {SHOTS.map((shot, index) => (
+              <figure
+                key={shot.src}
+                className={`m-0 flex flex-col gap-3 ${
+                  index === 0 ? "lg:w-[76%]" : "relative z-10 lg:-mt-36 lg:ml-auto lg:w-[60%]"
+                }`}
+              >
                 {/*
                   A light screenshot on a dark page glows. <picture> swaps it
                   natively — no JavaScript, no layout shift, and the browser only
                   downloads the one it needs.
                 */}
-                <picture>
-                  <source srcSet={shot.dark} media="(prefers-color-scheme: dark)" />
-                  <img
-                    src={shot.src}
-                    alt={shot.alt}
-                    width={1180}
-                    height={shot.height}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full rounded-[2px] border border-rule"
-                  />
-                </picture>
-                <figcaption className="font-mono text-xs text-muted">{shot.caption}</figcaption>
+                <div
+                  className="reveal-clip overflow-hidden rounded-[3px] border border-rule bg-sheet shadow-[var(--paper-shadow),var(--elevation-3)]"
+                  style={{ "--d": `${index * 160}ms` } as React.CSSProperties}
+                >
+                  <picture>
+                    <source srcSet={shot.dark} media="(prefers-color-scheme: dark)" />
+                    <img
+                      src={shot.src}
+                      alt={shot.alt}
+                      width={1180}
+                      height={shot.height}
+                      loading="lazy"
+                      decoding="async"
+                      className="block w-full"
+                    />
+                  </picture>
+                </div>
+                <figcaption className="flex gap-3 font-mono text-xs text-muted">
+                  <span className="text-stamp">Fig. {index + 1}</span>
+                  {shot.caption}
+                </figcaption>
               </figure>
             ))}
           </div>
@@ -258,11 +313,15 @@ export default async function LandingPage() {
       </Reveal>
 
       {/* ── privacy ──────────────────────────────────────────────────────── */}
-      <Reveal>
-        <section className="border-b border-rule py-14">
-          <p className="eyebrow mb-2 text-stamp">Your data</p>
-          <h2 className="mb-3 text-2xl font-bold tracking-[-0.015em]">The record is yours</h2>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <Reveal className="reveal--stagger">
+        <section className="grid gap-10 border-t-2 border-ink py-20 lg:grid-cols-[1fr_1.1fr] lg:gap-16 lg:py-28">
+          <div className="reveal-item lg:sticky lg:top-10 lg:self-start">
+            <p className="eyebrow mb-3 text-stamp">Your data</p>
+            <h2 className="text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.95] font-extrabold tracking-[-0.045em]">
+              The record is yours.
+            </h2>
+          </div>
+          <ol className="m-0 list-none p-0">
             {[
               ["Export any time", "CSV and complete JSON, on every plan, without asking anyone."],
               [
@@ -274,57 +333,86 @@ export default async function LandingPage() {
                 "Never sent to recruiters",
                 "Nobody sees your register but you. There is no other side to this product.",
               ],
-            ].map(([title, body]) => (
-              <div key={title} className="flex flex-col gap-1.5 border-t border-rule pt-3">
-                <h3 className="text-sm font-semibold">{title}</h3>
-                <p className="text-sm text-muted">{body}</p>
-              </div>
+            ].map(([title, body], index) => (
+              <li
+                key={title}
+                className="reveal-item grid grid-cols-[3rem_1fr] gap-2 border-t border-rule py-5 last:border-b"
+                style={{ "--d": `${[60, 130, 190, 240][index]}ms` } as React.CSSProperties}
+              >
+                <span className="font-mono text-xs text-stamp">§ {index + 1}</span>
+                <div>
+                  <h3 className="text-lg font-semibold tracking-[-0.01em]">{title}</h3>
+                  <p className="mt-1 text-sm text-muted">{body}</p>
+                </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
       </Reveal>
 
       {/* ── pricing ──────────────────────────────────────────────────────── */}
-      <Reveal>
-        <section className="border-b border-rule py-14">
+      <Reveal className="reveal--stagger">
+        <section className="border-t border-rule py-20 lg:py-28">
           <Track event={EVENTS.pricingView} on="visible" />
-          <p className="eyebrow mb-2 text-stamp">Pricing</p>
-          <h2 className="mb-8 text-2xl font-bold tracking-[-0.015em]">Two plans</h2>
+          <div className="reveal-item mb-12">
+            <p className="eyebrow mb-3 text-stamp">Pricing</p>
+            <h2 className="display-2">Two plans</h2>
+          </div>
 
           <div className="grid gap-5 md:grid-cols-2">
-            <div className="flex flex-col gap-4 rounded-[3px] border border-rule bg-card p-6 shadow-paper">
+            <div
+              className="reveal-item flex flex-col gap-5 rounded-[4px] border border-rule bg-card p-7 shadow-paper"
+              style={{ "--d": "80ms" } as React.CSSProperties}
+            >
               <div>
                 <p className="eyebrow text-muted">Free</p>
-                <p className="mt-2 font-mono text-3xl font-bold">{price.currency}0</p>
+                <p className="mt-3 font-mono text-5xl font-bold tracking-[-0.04em]">
+                  {price.currency}0
+                </p>
               </div>
-              <ul className="flex list-none flex-col gap-2 p-0 text-sm text-muted">
-                <li>Unlimited applications — the register is never capped</li>
-                <li>The full stack detector</li>
-                <li>One board, three stages</li>
-                <li>CSV and JSON export</li>
-                <li>Interview calendar with subscribable feed</li>
+              <ul className="flex list-none flex-col gap-0 border-t border-rule p-0 text-sm text-muted">
+                {[
+                  "Unlimited applications — the register is never capped",
+                  "The full stack detector",
+                  "One board, three stages",
+                  "CSV and JSON export",
+                  "Interview calendar with subscribable feed",
+                ].map((item) => (
+                  <li key={item} className="border-b border-rule py-2.5">
+                    {item}
+                  </li>
+                ))}
               </ul>
             </div>
 
-            <div className="flex flex-col gap-4 rounded-[3px] border border-stamp bg-card p-6 shadow-paper">
+            <div
+              className="reveal-item relative flex flex-col gap-5 rounded-[4px] border border-stamp bg-sheet p-7 shadow-[var(--paper-shadow),var(--elevation-3)]"
+              style={{ "--d": "170ms" } as React.CSSProperties}
+            >
               <div>
                 <p className="eyebrow text-stamp">Pro</p>
-                <p className="mt-2 font-mono text-3xl font-bold">
+                <p className="mt-3 font-mono text-5xl font-bold tracking-[-0.04em]">
                   {price.currency}
                   {price.monthly}
-                  <span className="text-base font-normal text-muted"> / month</span>
+                  <span className="text-base font-normal tracking-normal text-muted"> / month</span>
                 </p>
-                <p className="font-mono text-xs text-muted">
+                <p className="mt-1 font-mono text-xs text-muted">
                   or {price.currency}
                   {price.yearly} a year
                 </p>
               </div>
-              <ul className="flex list-none flex-col gap-2 p-0 text-sm text-muted">
-                <li>Unlimited, custom funnel stages</li>
-                <li>Follow-up reminders by email</li>
-                <li>Response rate by stack, country and source</li>
-                <li>Attachments — the CV version you actually sent</li>
-                <li>Multiple boards, and a PDF report</li>
+              <ul className="flex list-none flex-col gap-0 border-t border-rule p-0 text-sm text-muted">
+                {[
+                  "Unlimited, custom funnel stages",
+                  "Follow-up reminders by email",
+                  "Response rate by stack, country and source",
+                  "Attachments — the CV version you actually sent",
+                  "Multiple boards, and a PDF report",
+                ].map((item) => (
+                  <li key={item} className="border-b border-rule py-2.5">
+                    {item}
+                  </li>
+                ))}
               </ul>
               <p className="mt-auto font-mono text-xs text-stamp">
                 7 days of Pro, no card asked for.
@@ -333,7 +421,7 @@ export default async function LandingPage() {
           </div>
 
           {price.adjustedFor && (
-            <p className="mt-5 font-mono text-xs text-muted">
+            <p className="mt-6 font-mono text-xs text-muted">
               Price adjusted for {price.adjustedFor}. Same product, same features.
             </p>
           )}
@@ -341,37 +429,65 @@ export default async function LandingPage() {
             Pro is not on sale yet — checkout is still being built. Everything listed under Free
             works today.
           </p>
-
-          <Link href="/sign-in" className="btn mt-8 inline-block no-underline">
-            {CTA}
-          </Link>
         </section>
       </Reveal>
 
       {/* ── faq ──────────────────────────────────────────────────────────── */}
       <Reveal>
-        <section className="py-14">
-          <p className="eyebrow mb-2 text-stamp">Questions</p>
-          <h2 className="mb-8 text-2xl font-bold tracking-[-0.015em]">
-            The ones worth answering first
-          </h2>
+        <section className="grid gap-10 border-t border-rule py-20 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16 lg:py-28">
+          <div>
+            <p className="eyebrow mb-3 text-stamp">Questions</p>
+            <h2 className="display-2">The ones worth answering first</h2>
+          </div>
 
-          <div className="flex flex-col">
+          <div className="flex flex-col border-t border-rule">
             {FAQ.map((item) => (
-              <details key={item.q} className="group border-b border-rule py-4">
-                <summary className="cursor-pointer list-none text-md font-semibold marker:content-none">
-                  <span className="mr-2 font-mono text-stamp group-open:hidden">+</span>
-                  <span className="mr-2 hidden font-mono text-stamp group-open:inline">−</span>
+              <details key={item.q} className="border-b border-rule">
+                <summary className="flex cursor-pointer list-none items-start gap-3 py-5 text-md font-semibold marker:content-none [&::-webkit-details-marker]:hidden">
+                  <span aria-hidden="true" className="faq-mark">
+                    +
+                  </span>
                   {item.q}
                 </summary>
-                <p className="mt-3 max-w-[64ch] pl-6 text-sm text-muted">{item.a}</p>
+                <p className="faq-answer -mt-1 max-w-[62ch] pb-6 pl-[34px] text-sm text-muted">
+                  {item.a}
+                </p>
               </details>
             ))}
           </div>
+        </section>
+      </Reveal>
 
-          <Link href="/sign-in" className="btn mt-10 inline-block no-underline">
-            {CTA}
-          </Link>
+      {/* ── close ────────────────────────────────────────────────────────── */}
+      {/* The last thing on the page is the first thing in the product: the
+          stamp, at the size it never gets inside the app. */}
+      <Reveal>
+        <section className="band-bleed relative overflow-hidden border-y border-rule bg-folder py-20 lg:py-28">
+          <div className="mx-auto flex max-w-[1080px] flex-col items-start gap-10 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-6">
+              <h2 className="text-[clamp(2.75rem,7vw,5.5rem)] leading-[0.92] font-extrabold tracking-[-0.05em]">
+                Open your
+                <br />
+                register.
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                <Link href="/sign-in" className="btn no-underline">
+                  {CTA}
+                </Link>
+                <span className="font-mono text-xs text-muted">
+                  Free forever for the register itself.
+                </span>
+              </div>
+            </div>
+            <div aria-hidden="true" className="-rotate-[8deg] self-center md:mr-6">
+              <Stamp
+                at={new Date("2026-08-16T23:41:00Z")}
+                timezone="UTC"
+                status="Applied"
+                size={220}
+              />
+            </div>
+          </div>
         </section>
       </Reveal>
     </>

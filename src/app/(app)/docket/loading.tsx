@@ -1,36 +1,22 @@
 import { Bar, Placeholder } from "@/components/Skeleton";
-import { SectionHeader } from "@/components/SectionHeader";
 
 /**
- * What the desk looks like the instant a tab is clicked.
- *
- * The heading is the real one — same words, same weights, from the same file
- * the page reads — so the section announces itself before the server has been
- * asked anything. Only what depends on a query is a shape.
+ * What Today looks like the instant the tab is clicked: the headline's line,
+ * the panel beside the bars, and the latest rows — shapes only, because every
+ * word on this page depends on the register.
  */
 export default function Loading() {
   return (
-    <>
-      <SectionHeader section="docket" />
-      <div className="mt-7 flex flex-col gap-9">
-        <Placeholder label="the greeting">
-          <Bar className="h-24 w-full" />
-        </Placeholder>
-        <Placeholder
-          label="the counters"
-          className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(160px,1fr))]"
-        >
-          <Bar className="h-21.5 w-full" />
-          <Bar className="h-21.5 w-full" />
-          <Bar className="h-21.5 w-full" />
-          <Bar className="h-21.5 w-full" />
-        </Placeholder>
-        <Placeholder label="the latest entries" className="flex flex-col gap-2.5">
-          <Bar className="h-14 w-full" />
-          <Bar className="h-14 w-full" />
-          <Bar className="h-14 w-full" />
-        </Placeholder>
-      </div>
-    </>
+    <div className="flex flex-col gap-10">
+      <Placeholder label="today" className="flex flex-col gap-6">
+        <Bar className="h-11 w-2/3" />
+        <Bar className="h-64 w-full" />
+      </Placeholder>
+      <Placeholder label="the latest entries" className="flex flex-col gap-2.5">
+        <Bar className="h-20 w-full" />
+        <Bar className="h-20 w-full" />
+        <Bar className="h-20 w-full" />
+      </Placeholder>
+    </div>
   );
 }
