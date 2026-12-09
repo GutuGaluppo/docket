@@ -12,6 +12,7 @@ import {
   useTransition,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 
 import { addSkill } from "@/lib/resume/edit";
 import type { Resume } from "@/lib/resume/schema";
@@ -22,6 +23,7 @@ import type { AnalysisEvent } from "@/lib/tailoring/steps";
 import type { ResumeChange, ResumeSuggestion, TailoringAnalysis } from "@/lib/tailoring/types";
 import {
   applyResumeSuggestion,
+  prepareWorkingCopy,
   saveResume,
   setSuggestionStatus,
   undoResumeChange,
@@ -52,6 +54,8 @@ const SAVE_DEBOUNCE_MS = 1_200;
 export type TailoringContextValue = {
   state: TailoringState;
   resumeId: string;
+  /** What this document is a working copy of, when it is one. */
+  parent: { id: string; title: string } | null;
   analysisId: string | null;
   /** True while the document has unsaved edits in the browser. */
   unsaved: boolean;
@@ -75,6 +79,8 @@ export type TailoringContextValue = {
   discardUnsaved: () => void;
   setJobSource: (input: { applicationId: string | null; text: string }) => void;
   runAnalysis: () => void;
+  /** Reads this very document, not a copy of it. The Master changes as suggestions are accepted. */
+  runAnalysisDirect: () => void;
   /** Stops a reading in flight. Real: it aborts the request. */
   cancelAnalysis: () => void;
 
@@ -102,6 +108,8 @@ export type TailoringInitialData = {
   analysisId: string | null;
   analysis: TailoringAnalysis | null;
   history: ResumeChange[];
+  /** What this document is a working copy of, when it is one. */
+  parent: { id: string; title: string } | null;
   /** Whether a model is available; the interface says so rather than implying it. */
   modelConfigured: boolean;
   /** True when the advert changed since the stored reading. */
@@ -117,6 +125,7 @@ export function TailoringProvider({
   data: TailoringInitialData;
   children: ReactNode;
 }) {
+  const router = useRouter();
   const [state, dispatch] = useReducer(
     tailoringReducer,
     {
@@ -231,131 +240,168 @@ export function TailoringProvider({
    */
   const requestId = useRef(0);
 
-  const runAnalysis = useCallback(() => {
-    // One reading at a time. A second press while one is in flight would spend
-    // a second request to answer the same question.
-    if (inFlight.current) return;
+  const startAnalysis = useCallback(
+    (direct: boolean) => {
+      // One reading at a time. A second press while one is in flight would spend
+      // a second request to answer the same question.
+      if (inFlight.current) return;
 
-    const controller = new AbortController();
-    inFlight.current = controller;
-    requestId.current += 1;
-    const thisRequest = requestId.current;
-    const isCurrent = () => requestId.current === thisRequest;
+      const controller = new AbortController();
+      inFlight.current = controller;
+      requestId.current += 1;
+      const thisRequest = requestId.current;
+      const isCurrent = () => requestId.current === thisRequest;
 
-    dispatch({ type: "analyzing" });
+      dispatch({ type: "analyzing" });
 
-    startTransition(async () => {
-      // Whatever is in the editor is what gets read, debounce or no debounce.
-      const document = pending.current;
-      if (document) {
-        pending.current = null;
-        const saved = await saveResume({ id: data.resumeId, resume: document });
-        if (saved.ok) setUnsaved(false);
-      }
-
-      try {
-        const response = await fetch("/cv/analyze", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            resumeId: data.resumeId,
-            applicationId: state.applicationId ?? undefined,
-            jobDescription: state.jobDescription,
-          }),
-        });
-
-        if (!response.ok || !response.body) {
-          const failure = (await response.json().catch(() => null)) as { error?: string } | null;
-          if (isCurrent()) {
-            dispatch({
-              type: "failed",
-              error: failure?.error ?? "We couldn't complete the analysis.",
-            });
-          }
-          return;
+      startTransition(async () => {
+        // Whatever is in the editor is what gets read, debounce or no debounce.
+        const document = pending.current;
+        if (document) {
+          pending.current = null;
+          const saved = await saveResume({ id: data.resumeId, resume: document });
+          if (saved.ok) setUnsaved(false);
         }
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-        let finished = false;
-
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-
-          for (const line of lines) {
-            if (!line.trim()) continue;
-
-            let message: {
-              type?: string;
-              step?: AnalysisEvent["step"];
-              error?: string;
-              analysisId?: string;
-              analysis?: unknown;
-            };
-            try {
-              message = JSON.parse(line) as typeof message;
-            } catch {
-              continue;
+        /*
+        Where the reading happens. On a copy, by default: the first Tailor on a
+        Master makes (or finds) a working copy for this advert and reads that,
+        so the Master stays as it was until the person promotes the copy. Opting
+        out ("Tailor this CV directly") reads and changes this very document.
+      */
+        let readingId = data.resumeId;
+        let switched = false;
+        if (!data.parent && !direct) {
+          const prepared = await prepareWorkingCopy({
+            resumeId: data.resumeId,
+            applicationId: state.applicationId,
+          });
+          if (!prepared.ok) {
+            if (isCurrent()) {
+              dispatch({ type: "failed", error: prepared.error });
+              inFlight.current = null;
             }
+            return;
+          }
+          readingId = prepared.id;
+          switched = readingId !== data.resumeId;
+        }
 
-            if (!isCurrent()) continue;
+        try {
+          const response = await fetch("/cv/analyze", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              resumeId: readingId,
+              applicationId: state.applicationId ?? undefined,
+              jobDescription: state.jobDescription,
+            }),
+          });
 
-            if (message.type === "step" && message.step) {
-              dispatch({ type: "step", event: { step: message.step, status: "active" } });
-              continue;
-            }
-
-            if (message.type === "error") {
-              finished = true;
+          if (!response.ok || !response.body) {
+            const failure = (await response.json().catch(() => null)) as { error?: string } | null;
+            if (isCurrent()) {
               dispatch({
                 type: "failed",
-                error: message.error ?? "We couldn't complete the analysis.",
+                error: failure?.error ?? "We couldn't complete the analysis.",
               });
-              continue;
             }
+            return;
+          }
 
-            if (message.type === "done") {
-              // The answer is validated here as well as on the way into the
-              // database: a stream is a public endpoint's output, not a promise.
-              const validated = analysisSchema.safeParse(message.analysis);
-              if (!validated.success) {
-                finished = true;
-                dispatch({ type: "failed", error: "That reading could not be understood." });
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let finished = false;
+
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+
+            for (const line of lines) {
+              if (!line.trim()) continue;
+
+              let message: {
+                type?: string;
+                step?: AnalysisEvent["step"];
+                error?: string;
+                analysisId?: string;
+                analysis?: unknown;
+              };
+              try {
+                message = JSON.parse(line) as typeof message;
+              } catch {
                 continue;
               }
 
-              finished = true;
-              setAnalysisId(message.analysisId ?? null);
-              dispatch({
-                type: "analyzed",
-                analysis: validated.data as TailoringAnalysis,
-              });
+              if (!isCurrent()) continue;
+
+              if (message.type === "step" && message.step) {
+                dispatch({ type: "step", event: { step: message.step, status: "active" } });
+                continue;
+              }
+
+              if (message.type === "error") {
+                finished = true;
+                dispatch({
+                  type: "failed",
+                  error: message.error ?? "We couldn't complete the analysis.",
+                });
+                continue;
+              }
+
+              if (message.type === "done") {
+                // The answer is validated here as well as on the way into the
+                // database: a stream is a public endpoint's output, not a promise.
+                const validated = analysisSchema.safeParse(message.analysis);
+                if (!validated.success) {
+                  finished = true;
+                  dispatch({ type: "failed", error: "That reading could not be understood." });
+                  continue;
+                }
+
+                finished = true;
+                if (switched) {
+                  // The reading belongs to the copy, which is now the open
+                  // document. Reloading brings it in whole, document, history and
+                  // reading together, instead of grafting it onto the Master.
+                  router.refresh();
+                  continue;
+                }
+                setAnalysisId(message.analysisId ?? null);
+                dispatch({
+                  type: "analyzed",
+                  analysis: validated.data as TailoringAnalysis,
+                });
+              }
             }
           }
-        }
 
-        // The stream ended without saying anything conclusive: the connection
-        // dropped, or the server stopped. Either way the reading did not land.
-        if (!finished && !controller.signal.aborted && isCurrent()) {
-          dispatch({ type: "failed", error: "The analysis stopped before it finished." });
+          // The stream ended without saying anything conclusive: the connection
+          // dropped, or the server stopped. Either way the reading did not land.
+          if (!finished && !controller.signal.aborted && isCurrent()) {
+            dispatch({ type: "failed", error: "The analysis stopped before it finished." });
+          }
+        } catch {
+          if (!isCurrent()) return;
+          // An abort is the person pressing Cancel, and is not a failure.
+          if (controller.signal.aborted) dispatch({ type: "cancelled" });
+          else dispatch({ type: "failed", error: "We couldn't complete the analysis." });
+        } finally {
+          if (isCurrent()) inFlight.current = null;
         }
-      } catch {
-        if (!isCurrent()) return;
-        // An abort is the person pressing Cancel, and is not a failure.
-        if (controller.signal.aborted) dispatch({ type: "cancelled" });
-        else dispatch({ type: "failed", error: "We couldn't complete the analysis." });
-      } finally {
-        if (isCurrent()) inFlight.current = null;
-      }
-    });
-  }, [data.resumeId, state.applicationId, state.jobDescription]);
+      });
+    },
+    [data.resumeId, data.parent, router, state.applicationId, state.jobDescription],
+  );
+
+  const runAnalysis = useCallback(() => startAnalysis(false), [startAnalysis]);
+  const runAnalysisDirect = useCallback(() => startAnalysis(true), [startAnalysis]);
 
   const cancelAnalysis = useCallback(() => {
     // Bumping the id first is what makes the abort final: anything already in
@@ -524,6 +570,7 @@ export function TailoringProvider({
     () => ({
       state,
       resumeId: data.resumeId,
+      parent: data.parent,
       analysisId,
       unsaved,
       saveState: saving ? "saving" : saveFailed ? "failed" : unsaved ? "unsaved" : "saved",
@@ -540,6 +587,7 @@ export function TailoringProvider({
       setJobSource: ({ applicationId, text }) =>
         dispatch({ type: "job-description", applicationId, text }),
       runAnalysis,
+      runAnalysisDirect,
       cancelAnalysis,
       apply,
       applyMany,
@@ -550,6 +598,7 @@ export function TailoringProvider({
     [
       state,
       data.resumeId,
+      data.parent,
       data.modelConfigured,
       analysisId,
       unsaved,
@@ -561,6 +610,7 @@ export function TailoringProvider({
       saveNow,
       discardUnsaved,
       runAnalysis,
+      runAnalysisDirect,
       apply,
       applyMany,
       dismiss,

@@ -5690,6 +5690,15 @@
     display: none;
   }
 
+  .tl-bar-copy {
+    overflow: hidden;
+    max-width: 32ch;
+    color: var(--muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .tl-bar-save {
     font-family: var(--font-mono);
     font-size: 10px;
@@ -6051,6 +6060,61 @@
     .tl-menu-item:hover:not(:disabled) {
       background: var(--accent-wash);
     }
+  }
+
+  /* Promote to Master: what would change, as it was and as it would be. */
+  .tl-promote-lede {
+    margin: 0 0 12px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .tl-promote-error {
+    margin: 0 0 12px;
+    color: var(--danger);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .tl-promote-list {
+    display: flex;
+    max-height: 50vh;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0 4px 0 0;
+    overflow-y: auto;
+    list-style: none;
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+  .tl-promote-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .tl-promote-path {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+  .tl-promote-list del,
+  .tl-promote-list ins {
+    display: block;
+    padding: 6px 10px;
+    border-radius: 6px;
+    text-decoration-thickness: 2px;
+  }
+  .tl-promote-list del {
+    background: color-mix(in oklab, var(--danger) 14%, transparent);
+  }
+  .tl-promote-list ins {
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
+    text-decoration: none;
+  }
+  .tl-promote-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
   }
 
   /* A recommendation waiting on a line: a dot in the margin. */

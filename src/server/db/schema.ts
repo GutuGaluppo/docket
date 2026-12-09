@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   boolean,
   index,
   integer,
@@ -379,10 +380,27 @@ export const resumes = pgTable(
      * "extracted, never confirmed".
      */
     provenance: jsonb("provenance").notNull().default({}),
+    /**
+     * Set on a working copy: the document it was copied from, which is the only
+     * one it can be promoted into. Null for every document that is not a copy,
+     * and set null again if the original is deleted — the copy is then just a CV.
+     */
+    parentResumeId: text("parent_resume_id").references((): AnyPgColumn => resumes.id, {
+      onDelete: "set null",
+    }),
+    /**
+     * SHA-256 of the parent's content when the copy was made. Promotion compares
+     * it with the parent as it is now, so a Master edited in the meantime is
+     * never overwritten by a copy that did not know about the edit.
+     */
+    baseContentHash: text("base_content_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("resumes_user_updated_idx").on(t.userId, t.updatedAt.desc())],
+  (t) => [
+    index("resumes_user_updated_idx").on(t.userId, t.updatedAt.desc()),
+    index("resumes_parent_idx").on(t.userId, t.parentResumeId),
+  ],
 );
 
 /**

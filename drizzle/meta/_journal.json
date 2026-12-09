@@ -85,6 +85,13 @@
       "when": 1793358123525,
       "tag": "0011_watery_sabra",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796810018346,
+      "tag": "0012_gifted_patriot",
+      "breakpoints": true
     }
   ]
 }

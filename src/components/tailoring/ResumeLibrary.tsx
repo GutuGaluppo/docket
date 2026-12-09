@@ -28,6 +28,7 @@ const SOURCE_LABELS: Record<LibraryEntry["source"], string> = {
   pdf: "Imported from a PDF",
   manual: "Written here",
   duplicate: "Copied from another CV",
+  tailored: "Working copy for an advert",
 };
 
 type Pending =
