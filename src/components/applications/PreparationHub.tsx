@@ -26,6 +26,12 @@ const SESSION_LABELS: Record<string, string> = {
   expired: "expired",
 };
 
+const IMPORTANCE_LABELS: Record<string, string> = {
+  required: "Required",
+  important: "Important",
+  preferred: "Preferred",
+};
+
 const STATE_NOTES: Record<HubReadiness["state"], string> = {
   "missing-job": "Paste the advert to see where to prepare.",
   "missing-profile": "Add your CV to see where to prepare.",
@@ -54,10 +60,22 @@ export function PreparationHub({
   const strengths = buildStrengthCards(assessments);
 
   return (
-    <section className="sheet-block" aria-labelledby="prep-heading">
-      <h2 id="prep-heading" className="eyebrow sheet-block-title">
-        Prepare for the interview
-      </h2>
+    <section className="sheet-block prep" aria-labelledby="prep-heading">
+      <header className="prep-head">
+        <h2 id="prep-heading" className="prep-title">
+          Prepare for the interview
+        </h2>
+        <p className="prep-lede">Read off the advert above and your CV. Free, and no AI is used.</p>
+        <ul className="prep-chips" aria-label="What this is based on">
+          <li>Advert stored</li>
+          <li>CV added</li>
+          <li data-quiet={confirmedClaims === 0 || undefined}>
+            {confirmedClaims === 0
+              ? "No claims confirmed by you yet"
+              : `${confirmedClaims} ${confirmedClaims === 1 ? "claim" : "claims"} confirmed by you`}
+          </li>
+        </ul>
+      </header>
 
       {STATE_NOTES[readiness.state] && <p className="intel-note">{STATE_NOTES[readiness.state]}</p>}
 
@@ -65,68 +83,99 @@ export function PreparationHub({
         <p className="text-sm text-muted">Nothing to prepare from this advert yet.</p>
       )}
 
-      {gaps.length > 0 && (
-        <div className="intel-group">
-          <h3 className="sheet-fact-label">
-            Where your CV is thin for this advert ({gaps.length})
-          </h3>
-          <ul className="intel-list">
-            {gaps.map((gap) => (
-              <li key={gap.requirementId} className="intel-item" data-verdict={gap.verdict}>
-                <p className="intel-name">
-                  <span>{gap.name}</span>
-                  <span className="intel-verdict">{VERDICT_LABELS[gap.verdict]}</span>
-                  <span className="intel-verdict">· {GAP_ACTION_LABELS[gap.action]}</span>
-                </p>
-                <p className="intel-excerpt">“{gap.excerpt}”</p>
-                <p className="intel-note">{gap.guidance}</p>
-                {gap.evidence.length > 0 && (
-                  <ul className="intel-evidence">
-                    {gap.evidence.map((line, index) => (
-                      <li key={index}>{line.text}</li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="prep-grid">
+        {gaps.length > 0 && (
+          <div className="prep-main">
+            <h3 className="prep-h3">Where your CV is thin for this advert ({gaps.length})</h3>
+            <ul className="prep-cards">
+              {gaps.map((gap) => (
+                <li key={gap.requirementId} className="prep-card" data-verdict={gap.verdict}>
+                  <div className="prep-card-top">
+                    <h4 className="prep-card-name">{gap.name}</h4>
+                    <span className="prep-badge" data-verdict={gap.verdict}>
+                      {VERDICT_LABELS[gap.verdict]}
+                    </span>
+                  </div>
+                  <p className="prep-excerpt">
+                    {IMPORTANCE_LABELS[gap.importance]}. The advert says “{gap.excerpt}”
+                  </p>
+                  {gap.evidence.length > 0 && (
+                    <ul className="prep-evidence">
+                      {gap.evidence.map((line, index) => (
+                        <li key={index}>{line.text}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="prep-guidance">
+                    <b>{GAP_ACTION_LABELS[gap.action]}.</b> {gap.guidance}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
-      {strengths.length > 0 && (
-        <div className="intel-group">
-          <h3 className="sheet-fact-label">Be ready to talk about ({strengths.length})</h3>
-          <ul className="intel-list">
-            {strengths.map((card) => (
-              <li key={card.requirementId} className="intel-item" data-verdict="evidenced">
-                <p className="intel-name">{card.name}</p>
-                <ul className="intel-evidence">
-                  {card.evidence.map((line, index) => (
-                    <li key={index}>
+        {strengths.length > 0 && (
+          <aside className="prep-aside" aria-labelledby="prep-strengths">
+            <h3 id="prep-strengths" className="prep-h3">
+              Be ready to talk about ({strengths.length})
+            </h3>
+            <ul className="prep-strengths">
+              {strengths.map((card) => (
+                <li key={card.requirementId}>
+                  <b>{card.name}</b>
+                  {card.evidence.slice(0, 2).map((line, index) => (
+                    <span key={index} className="prep-strength-line">
                       {line.text}
                       {line.confirmed && (
-                        <span className="intel-confirmed"> · you confirmed this</span>
+                        <span className="prep-confirmed"> You confirmed this.</span>
                       )}
-                    </li>
+                    </span>
                   ))}
-                </ul>
-                <p className="intel-note">{card.guidance}</p>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+            <p className="prep-aside-note">
+              Your CV says this in your own words. Be ready to give the story behind it.
+            </p>
+          </aside>
+        )}
+      </div>
+
+      <div className="prep-rows">
+        <div className="prep-row">
+          <div>
+            <b>Knowledge quiz</b>
+            <span>
+              Five questions on the ideas this advert names, written by AI. A new quiz may use your
+              allowance.
+            </span>
+          </div>
+          {canQuiz ? (
+            <StartQuizButton applicationId={applicationId} />
+          ) : (
+            <span className="prep-row-off">Not available</span>
+          )}
         </div>
-      )}
+        <div className="prep-row" data-off>
+          <div>
+            <b>Mock interview</b>
+            <span>Not available yet.</span>
+          </div>
+        </div>
+      </div>
 
       {sessions.length > 0 && (
-        <div className="intel-group">
-          <h3 className="sheet-fact-label">Earlier quizzes ({sessions.length})</h3>
-          <ul className="intel-evidence">
+        <div className="prep-sessions">
+          <h3 className="prep-h3">Earlier quizzes ({sessions.length})</h3>
+          <ul>
             {sessions.map((session) => (
               <li key={session.id}>
-                {session.createdAt} · {SESSION_LABELS[session.status] ?? session.status}
-                {" · "}
+                <span>
+                  {session.createdAt} · {SESSION_LABELS[session.status] ?? session.status}
+                </span>
                 <Link
-                  className="link-quiet"
+                  className="act act--small"
                   href={`/applications/${applicationId}/practice/${session.id}` as Route}
                 >
                   {session.status === "completed" ? "Review" : "Open"}
@@ -134,12 +183,6 @@ export function PreparationHub({
               </li>
             ))}
           </ul>
-        </div>
-      )}
-
-      {canQuiz && (
-        <div className="intel-versions">
-          <StartQuizButton applicationId={applicationId} />
         </div>
       )}
 

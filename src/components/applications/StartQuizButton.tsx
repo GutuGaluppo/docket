@@ -17,10 +17,10 @@ export function StartQuizButton({ applicationId }: { applicationId: string }) {
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <div className="intel-attach">
+    <div className="prep-start">
       <button
         type="button"
-        className="link-quiet"
+        className="act act--small"
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
@@ -34,7 +34,7 @@ export function StartQuizButton({ applicationId }: { applicationId: string }) {
           })
         }
       >
-        {pending ? "Writing the quiz…" : "Take a five-question quiz on these topics"}
+        {pending ? "Writing the quiz…" : "Start the quiz"}
       </button>
       <span className="intel-note" role="status" aria-live="polite">
         {message}
