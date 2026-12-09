@@ -15,6 +15,12 @@ import {
   type ProvenanceMap,
   type SourceRef,
 } from "@/lib/resume/provenance";
+import {
+  diffResumes,
+  promotionRefusal,
+  type LineChange,
+  type PromotionRefusal,
+} from "@/lib/resume/promotion";
 import { canonicalJson, newConfirmations, type RevisionKind } from "@/lib/resume/revision";
 import { parseResume, type Resume } from "@/lib/resume/schema";
 import { analysisSchema, resumeChangeSchema } from "@/lib/tailoring/schema";
@@ -42,7 +48,9 @@ import type { Scope } from "@/server/db/queries/scope";
  * editor uses them — nothing here queries inside a document.
  */
 
-export type ResumeSource = "pdf" | "manual" | "duplicate";
+export type ResumeSource = "pdf" | "manual" | "duplicate" | "tailored";
+
+const RESUME_SOURCES: readonly string[] = ["pdf", "manual", "duplicate", "tailored"];
 
 export type ResumeRecord = {
   id: string;
@@ -51,6 +59,10 @@ export type ResumeRecord = {
   originalFileName: string | null;
   content: Resume;
   original: Resume;
+  /** Set on a working copy: the document it can be promoted into. */
+  parentResumeId: string | null;
+  /** The parent's content hash when the copy was made. */
+  baseContentHash: string | null;
   updatedAt: Date;
   lastUsedAt: Date | null;
 };
@@ -77,6 +89,8 @@ const RESUME_COLUMNS = {
   originalFileName: resumes.originalFileName,
   content: resumes.content,
   original: resumes.original,
+  parentResumeId: resumes.parentResumeId,
+  baseContentHash: resumes.baseContentHash,
   updatedAt: resumes.updatedAt,
   lastUsedAt: resumes.lastUsedAt,
 } as const;
@@ -88,6 +102,8 @@ function toRecord(row: {
   originalFileName: string | null;
   content: unknown;
   original: unknown;
+  parentResumeId: string | null;
+  baseContentHash: string | null;
   updatedAt: Date;
   lastUsedAt: Date | null;
 }): ResumeRecord | null {
@@ -96,12 +112,12 @@ function toRecord(row: {
   return {
     id: row.id,
     title: row.title,
-    source: (["pdf", "manual", "duplicate"].includes(row.source)
-      ? row.source
-      : "manual") as ResumeSource,
+    source: (RESUME_SOURCES.includes(row.source) ? row.source : "manual") as ResumeSource,
     originalFileName: row.originalFileName,
     content,
     original: parseResume(row.original) ?? content,
+    parentResumeId: row.parentResumeId,
+    baseContentHash: row.baseContentHash,
     updatedAt: row.updatedAt,
     lastUsedAt: row.lastUsedAt,
   };
@@ -214,6 +230,146 @@ export async function duplicateResume(
     .returning(RESUME_COLUMNS);
 
   return toRecord(row!)!;
+}
+
+const contentHash = (content: Resume) =>
+  createHash("sha256").update(canonicalJson(content)).digest("hex");
+
+/**
+ * A working copy of a CV, made to be tailored and, if the person agrees,
+ * promoted back.
+ *
+ * Unlike a plain duplicate it keeps the original's ids and its provenance. Ids,
+ * because promoting writes the copy's content into the original and the original's
+ * readings and confirmations are addressed by id; a copy that re-minted them
+ * would orphan all of it. Provenance, because what the person vouched for on the
+ * original is still theirs on the copy (and lapses on the copy exactly as it
+ * would on the original, the moment the words change). A recommendation aimed at
+ * one document cannot resolve against the other all the same: readings are
+ * stored against the document they were made for.
+ */
+export async function createWorkingCopy(
+  scope: Scope,
+  parentId: string,
+  input: { title: string },
+): Promise<ResumeRecord | null> {
+  const parent = await getResumeById(scope, parentId);
+  if (!parent) return null;
+
+  const [stored] = await db
+    .select({ provenance: resumes.provenance })
+    .from(resumes)
+    .where(scope.owned(resumes.userId, eq(resumes.id, parent.id)))
+    .limit(1);
+
+  const [row] = await db
+    .insert(resumes)
+    .values({
+      userId: scope.userId,
+      title: input.title,
+      source: "tailored",
+      originalFileName: parent.originalFileName,
+      content: parent.content,
+      original: parent.original,
+      provenance: stored?.provenance ?? {},
+      parentResumeId: parent.id,
+      baseContentHash: contentHash(parent.content),
+    })
+    .returning(RESUME_COLUMNS);
+
+  return toRecord(row!);
+}
+
+/**
+ * The copy already made from this document for this advert, so a second Tailor
+ * on the same entry works on the same copy instead of starting another. Found
+ * through the readings: a copy belongs to an advert once something has been read
+ * against it. A pasted advert has no entry to match, so it always gets a new one.
+ */
+export async function findWorkingCopy(
+  scope: Scope,
+  parentId: string,
+  applicationId: string,
+): Promise<ResumeRecord | null> {
+  const [row] = await db
+    .select(RESUME_COLUMNS)
+    .from(resumes)
+    .innerJoin(resumeAnalyses, eq(resumeAnalyses.resumeId, resumes.id))
+    .where(
+      scope.owned(
+        resumes.userId,
+        eq(resumes.parentResumeId, parentId),
+        eq(resumeAnalyses.applicationId, applicationId),
+      ),
+    )
+    .orderBy(desc(resumes.updatedAt))
+    .limit(1);
+  return row ? toRecord(row) : null;
+}
+
+export type PromotionPreview =
+  | { ok: true; copy: ResumeRecord; parent: ResumeRecord; changes: LineChange[] }
+  | { ok: false; reason: PromotionRefusal | "not_found" };
+
+/** What promoting this copy would do, or why it cannot be done. Reads only. */
+export async function previewPromotion(scope: Scope, copyId: string): Promise<PromotionPreview> {
+  const copy = await getResumeById(scope, copyId);
+  if (!copy) return { ok: false, reason: "not_found" };
+  // The parent is looked up through the same owner check, so a parent id that
+  // belongs to somebody else resolves to nothing.
+  const parent = copy.parentResumeId ? await getResumeById(scope, copy.parentResumeId) : null;
+  if (!parent) return { ok: false, reason: "not_a_copy" };
+
+  const changes = diffResumes(parent.content, copy.content);
+  const refusal = promotionRefusal({
+    hasParent: true,
+    baseContentHash: copy.baseContentHash,
+    masterContentHash: contentHash(parent.content),
+    changes: changes.length,
+  });
+  if (refusal) return { ok: false, reason: refusal };
+  return { ok: true, copy, parent, changes };
+}
+
+/**
+ * Makes a copy's content the Master's.
+ *
+ * The Master as it stands is frozen first, and the write is refused if that
+ * fails — an unrecoverable replacement is worse than a refused one. `original`
+ * (what was first imported) is not touched. Provenance is not carried over: the
+ * Master keeps its own, and `saveResumeContent` lets any claim whose words just
+ * changed lapse, so nothing the copy wrote becomes vouched-for by being promoted.
+ */
+export async function promoteWorkingCopy(
+  scope: Scope,
+  copyId: string,
+): Promise<
+  | { ok: true; parentId: string; snapshotId: string; changes: number }
+  | { ok: false; reason: PromotionRefusal | "not_found" | "snapshot_failed" }
+> {
+  const preview = await previewPromotion(scope, copyId);
+  if (!preview.ok) return preview;
+  const { copy, parent, changes } = preview;
+
+  const frozen = await createRevision(scope, {
+    resumeId: parent.id,
+    kind: "master",
+    content: parent.content,
+    provenance: (await getResumeProvenance(scope, parent.id)) ?? {},
+  });
+  if (!frozen.ok) return { ok: false, reason: "snapshot_failed" };
+
+  const saved = await saveResumeContent(scope, parent.id, copy.content);
+  if (!saved) return { ok: false, reason: "not_found" };
+
+  // The copy now starts from the new Master, so promoting again with nothing
+  // new says so instead of reporting the Master as changed under it.
+  await db
+    .update(resumes)
+    .set({ baseContentHash: contentHash(copy.content) })
+    .where(scope.owned(resumes.userId, eq(resumes.id, copy.id)));
+
+  return { ok: true, parentId: parent.id, snapshotId: frozen.revision.id, changes: changes.length };
 }
 
 /**
@@ -409,9 +565,7 @@ export async function listResumes(scope: Scope): Promise<LibraryEntry[]> {
 
   return rows.map((row) => ({
     ...row,
-    source: (["pdf", "manual", "duplicate"].includes(row.source)
-      ? row.source
-      : "manual") as ResumeSource,
+    source: (RESUME_SOURCES.includes(row.source) ? row.source : "manual") as ResumeSource,
     active: row.id === activeId,
     comparisons: comparisons.get(row.id) ?? 0,
     latest: latest.get(row.id) ?? null,

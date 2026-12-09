@@ -97,6 +97,12 @@ export const restoreRevisionSchema = z.object({
   revisionId: z.string().min(1).max(64),
 });
 
+/** Tailor on a copy: the document being worked on, and the entry it is read against. */
+export const workingCopySchema = z.object({
+  resumeId: z.string().min(1).max(64),
+  applicationId: z.string().min(1).max(64).nullable().optional(),
+});
+
 export const attachResumeSchema = z.object({
   applicationId: z.string().min(1).max(64),
 });

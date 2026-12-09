@@ -11,6 +11,7 @@ import { AnalysisProgress } from "./AnalysisProgress";
 import { JobSourcePanel } from "./JobSourcePanel";
 import { useKeywords } from "./KeywordPanel";
 import { ResumeEditor } from "./ResumeEditor";
+import { PromoteDialog } from "./PromoteDialog";
 import { RecordVersionButton } from "./RecordVersionButton";
 import { ReviewPanel, SummaryStrip, type PanelId } from "./ReviewPanel";
 import { ResumeLibrary } from "./ResumeLibrary";
@@ -18,6 +19,7 @@ import { ResumePreview, type PreviewDiff } from "./ResumePreview";
 import { ResumeStart } from "./ResumeStart";
 import { TailoringProvider, useTailoring, type TailoringInitialData } from "./TailoringProvider";
 import type { ImportPayload } from "./ResumePdfUpload";
+import { restoreResumeRevision } from "@/server/actions/resume";
 
 /**
  * The screen, and the three things it can be showing.
@@ -46,7 +48,7 @@ export function CvWorkspace({
   if (adding) return <ResumeStart pending={pendingImport} onCancel={() => setAdding(false)} />;
 
   return (
-    <TailoringProvider data={data}>
+    <TailoringProvider key={data.resumeId} data={data}>
       <Workspace library={library} sources={sources} onAdd={() => setAdding(true)} />
     </TailoringProvider>
   );
@@ -68,13 +70,16 @@ function Workspace({
   sources: AdvertSource[];
   onAdd: () => void;
 }) {
-  const { state, saveState, runAnalysis } = useTailoring();
+  const { state, saveState, runAnalysis, runAnalysisDirect, resumeId, parent } = useTailoring();
   const [libraryOpen, setLibraryOpen] = useState(false);
   const advertRef = useRef<HTMLDialogElement>(null);
   // One side panel at a time, open to the suggestions: the document keeps the
   // width, and everything else is a tab away rather than on screen at once.
   const [panel, setPanel] = useState<PanelId | null>("review");
   const [notice, setNotice] = useState("");
+  const [promoteOpen, setPromoteOpen] = useState(false);
+  // Right after promoting, the way back: the snapshot taken of the Master.
+  const [undoable, setUndoable] = useState<string | null>(null);
 
   // On a narrow screen the panel is a sheet over the document, so it starts put
   // away instead of covering the page the person came to read.
@@ -101,6 +106,18 @@ function Workspace({
     if (analyzing) advertRef.current?.close();
   }, [analyzing]);
 
+  const tailorDirect = () => {
+    if (!hasAdvert) advertRef.current?.showModal();
+    else runAnalysisDirect();
+  };
+
+  const undoPromotion = async () => {
+    if (!undoable) return;
+    const result = await restoreResumeRevision({ revisionId: undoable });
+    setUndoable(null);
+    setNotice(result.ok ? "The Master is back as it was." : result.error);
+  };
+
   const tailor = () => {
     if (!hasAdvert) advertRef.current?.showModal();
     else runAnalysis();
@@ -111,6 +128,7 @@ function Workspace({
       <div className="tl-bar">
         <div className="tl-bar-name">
           <span className="tl-bar-title">{title}</span>
+          {parent && <span className="tl-bar-copy">Working copy of {parent.title}</span>}
           <span className="tl-bar-save" data-state={saveState} aria-live="polite">
             {SAVE_LABELS[saveState]}
           </span>
@@ -160,6 +178,33 @@ function Workspace({
               Download PDF
               <span className="tl-menu-hint">The document alone, as it prints</span>
             </button>
+            {parent ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="tl-menu-item"
+                aria-haspopup="dialog"
+                onClick={() => setPromoteOpen(true)}
+                suppressHydrationWarning
+              >
+                Promote to Master
+                <span className="tl-menu-hint">Replace {parent.title} with this version</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                className="tl-menu-item"
+                disabled={analyzing}
+                onClick={tailorDirect}
+                suppressHydrationWarning
+              >
+                Tailor this CV directly
+                <span className="tl-menu-hint">
+                  Edits this CV itself, for every advert it was read against
+                </span>
+              </button>
+            )}
             <RecordVersionButton
               applicationId={state.applicationId}
               saved={saveState === "saved"}
@@ -171,7 +216,29 @@ function Workspace({
 
       <p className="tl-record-note" role="status" aria-live="polite">
         {notice}
+        {undoable && (
+          <>
+            {" "}
+            <button type="button" className="link-quiet" onClick={undoPromotion}>
+              Undo
+            </button>
+          </>
+        )}
       </p>
+
+      {parent && (
+        <PromoteDialog
+          open={promoteOpen}
+          resumeId={resumeId}
+          onClose={() => setPromoteOpen(false)}
+          onPromoted={({ snapshotId, changes }) => {
+            setUndoable(snapshotId);
+            setNotice(
+              `Master replaced, ${changes} ${changes === 1 ? "line" : "lines"}. The previous Master is saved as a snapshot.`,
+            );
+          }}
+        />
+      )}
 
       <div className="tl-layout" data-panel={panel ? "open" : "closed"}>
         <div className="tl-main">

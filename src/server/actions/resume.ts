@@ -24,12 +24,17 @@ import {
   attachResumeSchema,
   restoreRevisionSchema,
   undoChangeSchema,
+  workingCopySchema,
 } from "@/lib/validation/resume";
 import { requireScope, UnauthenticatedError } from "@/server/auth/session";
 import {
   confirmImport,
   createResume,
+  createWorkingCopy,
+  findWorkingCopy,
   markChangeUndone,
+  previewPromotion,
+  promoteWorkingCopy,
   restoreRevision,
   deleteImport,
   deleteResume,
@@ -50,6 +55,7 @@ import {
   setActiveResume,
   updateAnalysisResult,
 } from "@/server/db/queries/resumes";
+import { getEntry } from "@/server/db/queries/applications";
 import type { Scope } from "@/server/db/queries/scope";
 import { recompute } from "@/server/tailoring/analyze";
 
@@ -612,4 +618,114 @@ export async function attachResumeToApplication(input: unknown): Promise<AttachR
 
   revalidatePath(`/applications/${parsed.data.applicationId}`);
   return { ok: true, created: result.created };
+}
+
+export type WorkingCopyResult =
+  { ok: true; id: string; created: boolean; title: string } | ResumeError;
+
+/**
+ * Where Tailor works: on a copy, so the Master stays as it is.
+ *
+ * Called by the workspace just before a reading starts. A document that is
+ * already a working copy is used as it is. Otherwise the copy made earlier for
+ * this entry is reused, or a new one is made and named after the company, and
+ * the editor is pointed at it. Nothing is read or sent here, and nothing is
+ * charged: the reading itself still goes through the usual reservation.
+ */
+export async function prepareWorkingCopy(input: unknown): Promise<WorkingCopyResult> {
+  const scope = await scopeOrError();
+  if (isError(scope)) return scope;
+
+  const parsed = workingCopySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That CV could not be prepared." };
+
+  const source = await getResumeById(scope, parsed.data.resumeId);
+  if (!source) return { ok: false, error: "That CV was not found." };
+  if (source.parentResumeId) {
+    return { ok: true, id: source.id, created: false, title: source.title };
+  }
+
+  const entry = parsed.data.applicationId ? await getEntry(scope, parsed.data.applicationId) : null;
+  if (parsed.data.applicationId && !entry) {
+    return { ok: false, error: "That entry was not found." };
+  }
+
+  const existing = entry ? await findWorkingCopy(scope, source.id, entry.id) : null;
+  if (existing) {
+    await setActiveResume(scope, existing.id);
+    revalidatePath("/cv");
+    return { ok: true, id: existing.id, created: false, title: existing.title };
+  }
+
+  const title = `${source.title} · ${entry ? entry.company : "pasted advert"}`.slice(0, 120);
+  const copy = await createWorkingCopy(scope, source.id, { title });
+  if (!copy) return { ok: false, error: "That CV could not be copied." };
+
+  await setActiveResume(scope, copy.id);
+  revalidatePath("/cv");
+  return { ok: true, id: copy.id, created: true, title: copy.title };
+}
+
+export type PromotionPreviewResult =
+  | {
+      ok: true;
+      parentTitle: string;
+      changes: Array<{ path: string[]; before: string; after: string; kind: string }>;
+    }
+  | { ok: false; reason: string; error: string };
+
+const PROMOTION_MESSAGES: Record<string, string> = {
+  not_found: "That CV was not found.",
+  not_a_copy: "Only a working copy can be promoted.",
+  master_changed:
+    "The Master was edited after this copy was made, so promoting would throw that edit away. Open the Master and check it first.",
+  nothing_to_promote: "This copy has no changes the Master does not already have.",
+  snapshot_failed: "The Master could not be saved first, so nothing was changed.",
+};
+
+/** The lines a promotion would change, for the confirmation. Writes nothing. */
+export async function previewPromotionAction(input: unknown): Promise<PromotionPreviewResult> {
+  const scope = await scopeOrError();
+  if (isError(scope)) return { ok: false, reason: "signed_out", error: scope.error };
+
+  const parsed = resumeIdSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, reason: "not_found", error: PROMOTION_MESSAGES.not_found! };
+
+  const preview = await previewPromotion(scope, parsed.data.id);
+  if (!preview.ok) {
+    return { ok: false, reason: preview.reason, error: PROMOTION_MESSAGES[preview.reason]! };
+  }
+  return { ok: true, parentTitle: preview.parent.title, changes: preview.changes };
+}
+
+export type PromoteResult =
+  | { ok: true; parentId: string; snapshotId: string; changes: number }
+  | { ok: false; reason: string; error: string };
+
+/**
+ * The one place the Master is replaced by a copy. A person pressing a button
+ * twice (the confirmation lists what will change first): nothing generated
+ * reaches here on its own.
+ */
+export async function promoteResumeToMaster(input: unknown): Promise<PromoteResult> {
+  const scope = await scopeOrError();
+  if (isError(scope)) return { ok: false, reason: "signed_out", error: scope.error };
+
+  const parsed = resumeIdSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, reason: "not_found", error: PROMOTION_MESSAGES.not_found! };
+
+  const result = await promoteWorkingCopy(scope, parsed.data.id);
+  if (!result.ok) {
+    return { ok: false, reason: result.reason, error: PROMOTION_MESSAGES[result.reason]! };
+  }
+
+  revalidatePath("/cv");
+  return {
+    ok: true,
+    parentId: result.parentId,
+    snapshotId: result.snapshotId,
+    changes: result.changes,
+  };
 }

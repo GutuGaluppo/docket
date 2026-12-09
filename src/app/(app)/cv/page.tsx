@@ -13,6 +13,7 @@ import {
   getLatestAnalysis,
   getPendingImport,
   getResume,
+  getResumeById,
   listChanges,
   listResumes,
 } from "@/server/db/queries/resumes";
@@ -44,12 +45,13 @@ async function loadWorkspace() {
     return { resume: null, sources, library, pending: await getPendingImport(scope) } as const;
   }
 
-  const [analysis, history] = await Promise.all([
+  const [analysis, history, parent] = await Promise.all([
     getLatestAnalysis(scope, resume.id),
     listChanges(scope, resume.id),
+    resume.parentResumeId ? getResumeById(scope, resume.parentResumeId) : null,
   ]);
 
-  return { resume, sources, library, analysis, history, pending: null } as const;
+  return { resume, sources, library, analysis, history, parent, pending: null } as const;
 }
 
 async function Workspace({ data }: { data: ReturnType<typeof loadWorkspace> }) {
@@ -112,6 +114,9 @@ async function Workspace({ data }: { data: ReturnType<typeof loadWorkspace> }) {
         analysisId: usable?.id ?? null,
         analysis: usable?.analysis ?? null,
         history: loaded.history ?? [],
+        // A working copy knows what it is a copy of, which is what makes it
+        // promotable. A copy whose original was deleted is just a CV.
+        parent: loaded.parent ? { id: loaded.parent.id, title: loaded.parent.title } : null,
         modelConfigured: isModelConfigured(),
         // Only a changed advert needs a new reading. A CV edited since, or a
         // figure computed under older arithmetic, is brought up to date on the
