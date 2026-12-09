@@ -48,7 +48,10 @@ export function KeywordPanel() {
         <h2 id="cv-keywords-heading" className="tl-card-title">
           Keyword match
         </h2>
-        <span className="tl-tally" aria-label={`${tally.found} of ${tally.total} keywords in the CV`}>
+        <span
+          className="tl-tally"
+          aria-label={`${tally.found} of ${tally.total} keywords in the CV`}
+        >
           {tally.found}/{tally.total}
         </span>
       </header>

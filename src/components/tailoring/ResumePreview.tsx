@@ -31,6 +31,8 @@ export type ResumePreviewProps = {
   terms?: readonly string[];
   highlightedKey?: string | null;
   selectedKey?: string | null;
+  /** Lines that have a recommendation waiting, marked with a dot in the margin. */
+  markedKeys?: ReadonlySet<string>;
   /** The recommendation being looked at, drawn in place. */
   diff?: PreviewDiff | null;
   onEdit?: (key: string) => void;
@@ -42,6 +44,7 @@ function Preview({
   terms = [],
   highlightedKey = null,
   selectedKey = null,
+  markedKeys,
   diff = null,
   onEdit,
   plain = false,
@@ -71,6 +74,7 @@ function Preview({
                 ? "hover"
                 : undefined
         }
+        marked={!plain && Boolean(markedKeys?.has(key))}
         diff={!plain && diff?.key === key ? diff : null}
         onEdit={plain ? undefined : onEdit}
       />
@@ -230,6 +234,7 @@ function PreviewLine({
   fallback,
   terms,
   state,
+  marked,
   diff,
   onEdit,
 }: {
@@ -239,6 +244,7 @@ function PreviewLine({
   fallback?: string;
   terms: readonly string[];
   state?: "hover" | "selected";
+  marked: boolean;
   diff: PreviewDiff | null;
   onEdit?: (key: string) => void;
 }) {
@@ -272,6 +278,7 @@ function PreviewLine({
         className="cvp-hit"
         data-cv-key={elementKey}
         data-highlight={diff ? "diff" : state}
+        data-marked={marked ? "true" : undefined}
         role="button"
         tabIndex={0}
         title="Edit this line"

@@ -5679,6 +5679,17 @@
     white-space: nowrap;
   }
 
+  /* What recording a version did, said under the bar's buttons. */
+  .tl-record-note {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-align: right;
+  }
+  .tl-record-note:empty {
+    display: none;
+  }
+
   .tl-bar-save {
     font-family: var(--font-mono);
     font-size: 10px;
@@ -5736,66 +5747,325 @@
     gap: 8px;
   }
 
-  .tl-warning {
-    margin-top: 12px;
-    border: 1px solid var(--mark-edge);
-    border-radius: 9px;
-    background: var(--mark-wash);
-    padding: 9px 14px;
-    font-size: var(--text-xs);
-    line-height: 1.55;
-  }
-
+  /*
+    The workspace is the document first. One side panel sits beside it (a sheet
+    over it on a narrow screen), showing the suggestions, what the advert asks
+    for, or its keywords, one at a time. Closed, the document is centred.
+  */
   .tl-layout {
     display: grid;
     align-items: start;
-    gap: 18px;
     margin-top: 16px;
+    column-gap: 24px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "right" "doc" "left";
   }
-
-  .tl-rail-left {
-    grid-area: left;
-  }
-  .tl-rail-right {
-    grid-area: right;
-  }
-  .tl-doc {
-    grid-area: doc;
-    min-width: 0;
-  }
-
-  .tl-rail {
+  .tl-main {
     display: flex;
     min-width: 0;
     flex-direction: column;
+    gap: 14px;
+  }
+  .tl-doc {
+    min-width: 0;
+  }
+
+  /* The summary: three counts, each a way into the panel behind it. */
+  .tl-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tl-chip {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      transform var(--motion-press) var(--ease-out),
+      background-color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease;
+  }
+  .tl-chip:active {
+    transform: scale(0.97);
+  }
+  .tl-chip[aria-pressed="true"] {
+    border-color: var(--accent-edge);
+    background: var(--accent-wash);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tl-chip:hover {
+      border-color: var(--accent-edge);
+    }
+  }
+
+  /* The panel. A sheet by default, docked beside the document when there is room. */
+  .tl-side {
+    position: fixed;
+    /* Below the top bar, so the tabs and the close button stay reachable. */
+    inset: 58px 0 0 auto;
+    z-index: 40;
+    display: flex;
+    width: min(420px, 92vw);
+    flex-direction: column;
+    border-left: 1px solid var(--rule);
+    background: var(--ground);
+    box-shadow: var(--elevation-3);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition:
+      transform 200ms var(--ease-drawer),
+      visibility 0s linear 200ms;
+  }
+  .tl-side[data-open="true"] {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform 280ms var(--ease-drawer),
+      visibility 0s;
+  }
+  .tl-side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .tl-side-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .tl-side-tabs button {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .tl-side-tabs button[aria-selected="true"] {
+    background: var(--accent-wash);
+    color: var(--text);
+  }
+  .tl-tab-badge {
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--rule);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-align: center;
+  }
+  .tl-side-close {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .tl-side-body {
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px;
+    scrollbar-width: thin;
+  }
+  .tl-pane-stack {
+    display: flex;
+    flex-direction: column;
     gap: 12px;
   }
+  .tl-pane-stack[hidden] {
+    display: none;
+  }
+  /* Inside the panel the cards are not cards: the panel is the surface. */
+  .tl-side .tl-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .tl-side .tl-queue > .tl-card-head {
+    display: none;
+  }
+  .tl-side .tl-pane-stack > .tl-card + .tl-card {
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+  }
 
-  @media (min-width: 1024px) {
+  .tl-shared {
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--mark-edge);
+    border-radius: 9px;
+    background: var(--mark-wash);
+    font-size: var(--text-xs);
+    line-height: 1.55;
+  }
+  .tl-shared summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .tl-shared p {
+    margin: 6px 0 0;
+  }
+  .tl-showall {
+    margin-top: 10px;
+    width: 100%;
+  }
+  .tl-keys {
+    margin: 12px 0 0;
+    color: var(--faint);
+    font-size: 12px;
+  }
+  .tl-keys kbd {
+    padding: 1px 5px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  @media (min-width: 1100px) {
     .tl-layout {
-      grid-template-columns: minmax(0, 1fr) 340px;
-      grid-template-areas: "doc right" "doc left";
-      grid-template-rows: auto 1fr;
+      grid-template-columns: minmax(0, 1fr) 0px;
+      column-gap: 0;
+      /* The put-away panel is 380px wide in a 0px column; clip, don't scroll. */
+      overflow-x: clip;
+      transition:
+        grid-template-columns 280ms var(--ease-drawer),
+        column-gap 280ms var(--ease-drawer);
+    }
+    .tl-layout[data-panel="open"] {
+      grid-template-columns: minmax(0, 1fr) 380px;
+      column-gap: 24px;
+    }
+    .tl-side {
+      position: sticky;
+      top: 74px;
+      z-index: auto;
+      width: 380px;
+      max-height: calc(100dvh - 92px);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: none;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateX(16px);
+      transition:
+        opacity 160ms var(--ease-out),
+        transform 200ms var(--ease-drawer),
+        visibility 0s linear 200ms;
+    }
+    .tl-side[data-open="true"] {
+      opacity: 1;
+      transform: none;
+      transition:
+        opacity 220ms var(--ease-out),
+        transform 280ms var(--ease-drawer),
+        visibility 0s;
+    }
+    .tl-side-close {
+      display: none;
     }
   }
 
-  @media (min-width: 1360px) {
-    .tl-layout {
-      grid-template-columns: 330px minmax(0, 1fr) 300px;
-      grid-template-areas: "left doc right";
-      grid-template-rows: auto;
+  @media (prefers-reduced-motion: reduce) {
+    .tl-layout,
+    .tl-side,
+    .tl-side[data-open="true"] {
+      transition: opacity 120ms linear;
+      transform: none;
     }
-    .tl-rail {
-      position: sticky;
-      top: 74px;
-      max-height: calc(100dvh - 92px);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-width: thin;
-      padding-bottom: 8px;
+  }
+
+  /* The actions kept out of the bar. */
+  .tl-more {
+    position: relative;
+  }
+  .tl-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 30;
+    display: flex;
+    min-width: 260px;
+    flex-direction: column;
+    padding: 6px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--raised);
+    box-shadow: var(--elevation-3);
+    transform-origin: top right;
+    animation: tl-menu-in 140ms var(--ease-out) both;
+  }
+  @keyframes tl-menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
     }
+  }
+  .tl-menu-item {
+    display: flex;
+    min-height: 44px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .tl-menu-item:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .tl-menu-hint {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tl-menu-item:hover:not(:disabled) {
+      background: var(--accent-wash);
+    }
+  }
+
+  /* A recommendation waiting on a line: a dot in the margin. */
+  .cvp-hit[data-marked="true"] {
+    position: relative;
+  }
+  .cvp-hit[data-marked="true"]::before {
+    content: "";
+    position: absolute;
+    top: 0.55em;
+    left: -16px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
   }
 
   /* Tabs above the sheet. */

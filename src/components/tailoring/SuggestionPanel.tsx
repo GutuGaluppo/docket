@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { SECTION_LABELS } from "@/lib/resume/schema";
 import { resumeElements } from "@/lib/resume/target";
@@ -28,9 +28,14 @@ import { useTailoring } from "./TailoringProvider";
  * Everything settled leaves the queue for a folded list at the bottom, with its
  * Undo still where it was.
  */
-export function SuggestionPanel() {
-  const { state, applyMany } = useTailoring();
-  const [grouping, setGrouping] = useState<SuggestionGrouping>("section");
+/** How many cards the queue shows before it offers the rest. */
+const TOP = 5;
+
+export function SuggestionPanel({ active = true }: { active?: boolean }) {
+  const { state, applyMany, apply, dismiss, activate } = useTailoring();
+  // By priority, so the first screen is the few changes worth making first.
+  const [grouping, setGrouping] = useState<SuggestionGrouping>("priority");
+  const [showAll, setShowAll] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 
   const order = useMemo(
@@ -71,6 +76,61 @@ export function SuggestionPanel() {
     state.history.find((change) => change.suggestionId === suggestionId);
 
   const working = state.busy || state.status === "analyzing";
+
+  // The cards on screen, in the order they read. Cut to the first few unless
+  // asked for the rest, or unless the person is grouping by section — that is
+  // already a request to see everything laid out.
+  const cut = pending > TOP && !showAll && grouping === "priority";
+  const visibleGroups = useMemo(() => {
+    if (!cut) return groups;
+    let left = TOP;
+    const kept: typeof groups = [];
+    for (const group of groups) {
+      if (left <= 0) break;
+      const items = group.items.slice(0, left);
+      left -= items.length;
+      kept.push({ ...group, items });
+    }
+    return kept;
+  }, [groups, cut]);
+  const visible = useMemo(() => visibleGroups.flatMap((group) => group.items), [visibleGroups]);
+
+  /*
+    J and K walk the queue, A accepts the open card as written, I ignores it.
+    No animation on any of it: these are the keys somebody leans on forty times
+    in a sitting. They stand down while a field has focus, with a modifier held,
+    or while the panel is on another tab, so typing into the CV never triggers
+    them.
+  */
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], dialog")) return;
+      const key = event.key.toLowerCase();
+      if (!["j", "k", "a", "i"].includes(key) || visible.length === 0) return;
+
+      const index = visible.findIndex((item) => item.id === state.activeSuggestionId);
+      const current = index >= 0 ? visible[index] : undefined;
+
+      if (key === "j" || key === "k") {
+        const next =
+          key === "j"
+            ? visible[Math.min(index + 1, visible.length - 1)]
+            : visible[Math.max(index - 1, 0)];
+        if (next) activate(next.id);
+      } else if (current && !state.busy) {
+        if (key === "a" && isAcceptable(current)) apply(current, current.suggestedText!, false);
+        if (key === "i") dismiss(current.id);
+      } else {
+        return;
+      }
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, visible, state.activeSuggestionId, state.busy, activate, apply, dismiss]);
 
   return (
     <section className="tl-card tl-queue" aria-labelledby="cv-aside-heading">
@@ -165,7 +225,7 @@ export function SuggestionPanel() {
             </div>
           )}
 
-          {groups.map((group) => (
+          {visibleGroups.map((group) => (
             <div key={group.id} className="tl-group">
               <h3 className="tl-group-title">
                 {group.label} <span className="text-faint">({group.items.length})</span>
@@ -183,6 +243,21 @@ export function SuggestionPanel() {
               </ul>
             </div>
           ))}
+
+          {pending > TOP && grouping === "priority" && (
+            <button
+              type="button"
+              className="act act--small tl-showall"
+              aria-expanded={showAll}
+              onClick={() => setShowAll((all) => !all)}
+              suppressHydrationWarning
+            >
+              {showAll ? "Show the first 5" : `Show all ${pending}`}
+            </button>
+          )}
+          <p className="tl-keys" aria-hidden="true">
+            <kbd>J</kbd> <kbd>K</kbd> move · <kbd>A</kbd> accept · <kbd>I</kbd> ignore
+          </p>
         </>
       )}
 
