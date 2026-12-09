@@ -127,7 +127,7 @@ export function ResumeImportReview({
       <div className="cv-review-actions">
         <button
           type="button"
-          className="btn"
+          className="act act--solid"
           disabled={pending}
           onClick={confirm}
           suppressHydrationWarning

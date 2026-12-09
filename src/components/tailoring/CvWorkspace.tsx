@@ -84,8 +84,7 @@ function Workspace({
       ? "the advert you pasted"
       : "a job description";
 
-  const hasAdvert =
-    Boolean(state.applicationId) || state.jobDescription.trim().length >= 120;
+  const hasAdvert = Boolean(state.applicationId) || state.jobDescription.trim().length >= 120;
   const analyzing = state.status === "analyzing";
 
   // The advert dialog hands over to the progress dialog rather than sitting
@@ -123,7 +122,7 @@ function Workspace({
         <div className="tl-bar-actions">
           <button
             type="button"
-            className="btn btn-quiet"
+            className="act"
             aria-haspopup="dialog"
             onClick={() => setLibraryOpen(true)}
             suppressHydrationWarning
@@ -132,7 +131,7 @@ function Workspace({
           </button>
           <button
             type="button"
-            className="btn btn-quiet"
+            className="act"
             onClick={() => window.print()}
             suppressHydrationWarning
           >
@@ -140,7 +139,7 @@ function Workspace({
           </button>
           <button
             type="button"
-            className="btn"
+            className="act act--solid"
             disabled={analyzing}
             onClick={tailor}
             suppressHydrationWarning

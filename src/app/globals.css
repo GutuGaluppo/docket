@@ -5848,7 +5848,9 @@
     cursor: pointer;
     font-size: var(--text-xs);
     font-weight: 600;
+    min-height: 44px;
     padding: 4px 2px;
+    text-align: left;
   }
   .tl-hl-switch {
     position: relative;
@@ -6210,7 +6212,7 @@
     font-weight: 600;
     animation: docket-rise var(--motion-fast) var(--ease-out) both;
   }
-  .tl-bulk .btn {
+  .tl-bulk .act {
     margin-left: auto;
   }
 

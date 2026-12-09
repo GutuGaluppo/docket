@@ -117,7 +117,7 @@ export function ResumeStart({
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <button
           type="button"
-          className="btn btn-quiet"
+          className="act"
           disabled={busy || text.trim().length < 40}
           onClick={() => submit(text)}
           suppressHydrationWarning

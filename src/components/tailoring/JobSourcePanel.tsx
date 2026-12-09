@@ -84,12 +84,16 @@ export function JobSourcePanel({ sources }: { sources: AdvertSource[] }) {
       <div className="cv-source-actions">
         <button
           type="button"
-          className="btn"
+          className="act act--solid"
           disabled={!ready || analyzing}
           onClick={runAnalysis}
           suppressHydrationWarning
         >
-          {analyzing ? "Tailoring…" : state.analysis ? "Tailor again" : "Tailor my CV to this advert"}
+          {analyzing
+            ? "Tailoring…"
+            : state.analysis
+              ? "Tailor again"
+              : "Tailor my CV to this advert"}
         </button>
 
         <p className="cv-source-note">

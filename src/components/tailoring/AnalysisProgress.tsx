@@ -136,7 +136,7 @@ export function AnalysisProgress({
               </button>
               <button
                 type="button"
-                className="btn"
+                className="act act--solid"
                 onClick={() => runAnalysis()}
                 suppressHydrationWarning
               >
@@ -149,7 +149,7 @@ export function AnalysisProgress({
             <button
               ref={doneRef}
               type="button"
-              className="btn"
+              className="act act--solid"
               onClick={close}
               suppressHydrationWarning
             >

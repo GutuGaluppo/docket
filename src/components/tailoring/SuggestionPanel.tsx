@@ -45,7 +45,11 @@ export function SuggestionPanel() {
 
   const { groups, settled } = useMemo(
     () =>
-      groupSuggestions(sorted, grouping, (suggestion) => SECTION_LABELS[suggestion.targetSectionId]),
+      groupSuggestions(
+        sorted,
+        grouping,
+        (suggestion) => SECTION_LABELS[suggestion.targetSectionId],
+      ),
     [sorted, grouping],
   );
 
@@ -137,9 +141,7 @@ export function SuggestionPanel() {
 
           {selected.length > 0 && (
             <div className="tl-bulk" role="region" aria-label="Selected suggestions">
-              <span>
-                {selected.length} selected
-              </span>
+              <span>{selected.length} selected</span>
               <button
                 type="button"
                 className="link-quiet"
@@ -150,7 +152,7 @@ export function SuggestionPanel() {
               </button>
               <button
                 type="button"
-                className="btn"
+                className="act act--solid"
                 disabled={working}
                 onClick={() => {
                   applyMany(selected);
@@ -229,7 +231,9 @@ function ChangeHistory() {
       <ul>
         {state.history.map((change) => (
           <li key={change.id}>
-            <span className="cv-history-target">{paths.get(change.targetId) ?? change.targetId}</span>
+            <span className="cv-history-target">
+              {paths.get(change.targetId) ?? change.targetId}
+            </span>
             <span className="cv-history-text">{change.nextValue}</span>
             <button
               type="button"

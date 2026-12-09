@@ -176,7 +176,7 @@ export function SuggestionCard({
             {suggestion.suggestedText && !editing && (
               <button
                 type="button"
-                className="btn"
+                className="act act--solid"
                 disabled={state.busy || settled}
                 onClick={() => apply(suggestion, suggestion.suggestedText!, false)}
                 suppressHydrationWarning
@@ -189,7 +189,7 @@ export function SuggestionCard({
               <>
                 <button
                   type="button"
-                  className="btn"
+                  className="act act--solid"
                   disabled={state.busy || draft.trim().length === 0}
                   onClick={() => apply(suggestion, draft, true)}
                   suppressHydrationWarning
@@ -208,7 +208,7 @@ export function SuggestionCard({
             ) : (
               <button
                 type="button"
-                className="btn btn-quiet"
+                className="act"
                 disabled={state.busy}
                 onClick={() => startEditing(suggestion.id)}
                 suppressHydrationWarning
