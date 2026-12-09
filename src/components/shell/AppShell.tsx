@@ -331,8 +331,59 @@ export function AppShell({
           </main>
           <div className="content-footer">{footer}</div>
         </div>
+
+        {/* The phone's way around. Under 900px the sidebar is a drawer, which is
+            right for the whole list and wrong for the four places most visits
+            start from, so those sit under the thumb and More opens the drawer. */}
+        <nav className="tabbar" aria-label="Main">
+          <TabLink href="/docket" label="Today" icon="docket" pathname={pathname} />
+          <TabLink href="/applications" label="Entries" icon="applications" pathname={pathname} />
+          <Link
+            href="/docket/new"
+            className="tabbar-add"
+            aria-label="New entry"
+            aria-current={pathname === "/docket/new" ? "page" : undefined}
+          >
+            <SectionIcon name="plus" />
+          </Link>
+          <TabLink href="/board" label="Board" icon="board" pathname={pathname} />
+          <button
+            type="button"
+            className="tabbar-tab"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => setOpen(true)}
+            suppressHydrationWarning
+          >
+            <SectionIcon name="menu" />
+            <span>More</span>
+          </button>
+        </nav>
       </div>
     </PageTitleProvider>
+  );
+}
+
+function TabLink({
+  href,
+  label,
+  icon,
+  pathname,
+}: {
+  href: Route;
+  label: string;
+  icon: IconName;
+  pathname: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="tabbar-tab"
+      aria-current={isCurrent(pathname, href) ? "page" : undefined}
+    >
+      <SectionIcon name={icon} />
+      <span>{label}</span>
+    </Link>
   );
 }
 
