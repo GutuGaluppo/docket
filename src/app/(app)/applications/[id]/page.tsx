@@ -65,7 +65,7 @@ function timeline(entry: EntryDossier): Moment[] {
   return moments.sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
-async function Sheet({ id, tab }: { id: string; tab: Tab }) {
+async function Sheet({ id, tab, stamped }: { id: string; tab: Tab; stamped: boolean }) {
   const scope = await requireScope();
 
   // Scoped, so another account's id and a deleted one both arrive here as null
@@ -91,6 +91,24 @@ async function Sheet({ id, tab }: { id: string; tab: Tab }) {
   return (
     <div className="file">
       <PageTitleBeacon title={entry.company} />
+      {/* Arriving straight from the form: say it was recorded, by number, and
+          offer the two next steps the form used to. The stamp presses once. */}
+      {stamped && (
+        <div role="status" className="file-stamped">
+          <span>
+            <b>Nº {protocolNumber(entry.protocolNumber)} is on the record.</b> Everything below is
+            what was stored.
+          </span>
+          <span className="flex flex-wrap gap-2">
+            <Link href="/docket/new" className="act act--small">
+              Stamp another
+            </Link>
+            <Link href="/docket" className="act act--small">
+              Back to Today
+            </Link>
+          </span>
+        </div>
+      )}
       <div className="file-tab">Nº {protocolNumber(entry.protocolNumber)}</div>
 
       <article className="file-sheet">
@@ -117,13 +135,15 @@ async function Sheet({ id, tab }: { id: string; tab: Tab }) {
               </Link>
             </div>
           </div>
-          <Stamp
-            at={entry.createdAt}
-            timezone={entry.timezone}
-            status={entry.stage}
-            rejected={rejected}
-            size={180}
-          />
+          <span className={stamped ? "stamp-press" : undefined}>
+            <Stamp
+              at={entry.createdAt}
+              timezone={entry.timezone}
+              status={entry.stage}
+              rejected={rejected}
+              size={180}
+            />
+          </span>
         </header>
 
         <div className="file-actions">
@@ -278,9 +298,9 @@ export default async function EntryPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; stamped?: string }>;
 }) {
-  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
+  const [{ id }, { tab, stamped }] = await Promise.all([params, searchParams]);
 
   return (
     <>
@@ -296,7 +316,7 @@ export default async function EntryPage({
           </Placeholder>
         }
       >
-        <Sheet id={id} tab={tab === "timeline" ? "timeline" : "job"} />
+        <Sheet id={id} tab={tab === "timeline" ? "timeline" : "job"} stamped={stamped === "1"} />
       </Suspense>
     </>
   );

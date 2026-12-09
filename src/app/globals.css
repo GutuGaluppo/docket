@@ -416,31 +416,33 @@
   }
 
   /* Underlined text input, as in the prototype form. */
+  /* Boxed, 44px tall: a field reads as a place to type, and is a full-size
+     target on a phone. The underline it replaced looked like a ruled form,
+     but read as text that was already filled in. */
   .field-input {
     font-family: var(--font-ui);
     font-size: 15px;
     color: var(--text);
-    background: transparent;
-    border: 0;
-    border-bottom: 1.5px solid var(--rule);
-    padding: 7px 2px;
-    border-radius: 0;
+    background: var(--raised);
+    border: 1px solid var(--rule);
+    padding: 0 12px;
+    min-height: 44px;
+    border-radius: 8px;
     width: 100%;
     transition:
-      border-color 0.15s ease,
-      box-shadow 0.15s ease;
+      border-color var(--motion-fast) ease,
+      box-shadow var(--motion-fast) ease;
   }
   .field-input::placeholder {
     color: var(--faint);
   }
   .field-input:focus {
     outline: none;
-    border-bottom-color: var(--accent);
+    border-color: var(--accent);
   }
   .field-input:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 3px;
-    border-radius: 2px;
+    outline-offset: 2px;
   }
 
   .field-textarea {
@@ -450,7 +452,7 @@
     color: var(--text);
     background: var(--raised);
     border: 1px solid var(--rule);
-    border-radius: 2px;
+    border-radius: 8px;
     padding: 12px;
     width: 100%;
     resize: vertical;
@@ -5363,5 +5365,89 @@
     max-width: 62ch;
     font-size: 14px;
     line-height: 1.6;
+  }
+}
+
+@layer components {
+  /* New entry: the form on one raised sheet, and beside it, in a dashed box,
+     the one fact that cannot be changed once the button is pressed. */
+  .new-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 24px;
+    margin-top: 24px;
+  }
+  .new-form {
+    flex: 999 1 520px;
+    min-width: 0;
+    padding: 28px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--raised);
+  }
+  @media (max-width: 640px) {
+    .new-form {
+      padding: 20px;
+    }
+  }
+  .new-next {
+    display: flex;
+    flex: 1 1 240px;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 28px 16px;
+    border: 2px dashed var(--rule);
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+    text-align: center;
+  }
+  .new-next b {
+    color: var(--text);
+    font-size: 15px;
+  }
+  .act--stamp {
+    min-height: 48px;
+    padding: 0 26px;
+    font-size: 15px;
+  }
+
+  /* After stamping: a status line above the file, and the stamp pressed once —
+     from larger and lighter to its resting place, the way a hand stamp lands.
+     Rare and earned, so it may take longer than a UI transition. */
+  .file-stamped {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-top: 16px;
+    padding: 12px 16px;
+    border: 1px solid var(--accent-edge);
+    border-radius: 10px;
+    background: var(--accent-wash);
+    font-size: 14px;
+  }
+  .stamp-press {
+    display: inline-block;
+    animation: stamp-press 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes stamp-press {
+    from {
+      transform: scale(1.5);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stamp-press {
+      animation: none;
+    }
   }
 }
