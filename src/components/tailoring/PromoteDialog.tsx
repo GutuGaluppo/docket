@@ -76,7 +76,9 @@ export function PromoteDialog({
           <p className="modal-sub">
             {preview
               ? `This replaces ${preview.parentTitle} with this version.`
-              : "Checking what would change…"}
+              : error
+                ? "Nothing was changed."
+                : "Checking what would change…"}
           </p>
         </div>
         <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
@@ -111,26 +113,28 @@ export function PromoteDialog({
         )}
 
         <div className="tl-promote-actions">
-          <button
-            type="button"
-            className="act act--solid"
-            disabled={!preview || pending}
-            onClick={() =>
-              startTransition(async () => {
-                const result = await promoteResumeToMaster({ id: resumeId });
-                if (result.ok) {
-                  onPromoted(result);
-                  onClose();
-                } else {
-                  setError(result.error);
-                }
-              })
-            }
-          >
-            {pending ? "Replacing…" : "Yes, replace the Master"}
-          </button>
+          {(preview || !error) && (
+            <button
+              type="button"
+              className="act act--solid"
+              disabled={!preview || pending}
+              onClick={() =>
+                startTransition(async () => {
+                  const result = await promoteResumeToMaster({ id: resumeId });
+                  if (result.ok) {
+                    onPromoted(result);
+                    onClose();
+                  } else {
+                    setError(result.error);
+                  }
+                })
+              }
+            >
+              {pending ? "Replacing…" : "Yes, replace the Master"}
+            </button>
+          )}
           <button type="button" className="act" onClick={onClose}>
-            Cancel
+            {preview || !error ? "Cancel" : "Close"}
           </button>
         </div>
       </div>
