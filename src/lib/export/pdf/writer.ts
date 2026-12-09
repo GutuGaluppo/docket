@@ -72,12 +72,24 @@ export function rect(
   return `${gray} g\n${round(x)} ${round(y)} ${round(width)} ${round(height)} re f`;
 }
 
+/** A clickable rectangle, in the page's own coordinates (origin bottom left). */
+export type PdfLink = { x: number; y: number; width: number; height: number; uri: string };
+
 export type PdfPage = {
   width: number;
   height: number;
   /** Content stream operators, in drawing order. */
   operators: readonly string[];
+  /** Optional links. Only http, https and mailto addresses are ever written. */
+  links?: readonly PdfLink[];
 };
+
+const SAFE_URI = /^(https?:\/\/|mailto:)[^\s<>"\\]+$/i;
+
+/** True for an address that may be written into a document as a link. */
+export function isSafeUri(uri: string): boolean {
+  return SAFE_URI.test(uri) && uri.length <= 2000;
+}
 
 /**
  * Object numbers are fixed rather than allocated: the catalogue, the page tree,
@@ -89,12 +101,20 @@ const FIRST_PAGE_OBJECT = 7;
 
 export function buildPdf(
   pages: readonly PdfPage[],
-  meta: { title: string },
+  meta: { title: string; lang?: string },
 ): Uint8Array<ArrayBuffer> {
   const objects: string[] = [];
   const pageIds = pages.map((_, index) => FIRST_PAGE_OBJECT + index * 2);
 
-  objects.push(`<< /Type /Catalog /Pages 2 0 R >>`);
+  // Annotation objects follow every page, numbered in page order, so the number
+  // each page needs is known before any annotation is written.
+  const safeLinks = pages.map((page) => (page.links ?? []).filter((link) => isSafeUri(link.uri)));
+  let nextAnnotation = FIRST_PAGE_OBJECT + pages.length * 2;
+  const annotationIds = safeLinks.map((links) => links.map(() => nextAnnotation++));
+
+  const lang =
+    meta.lang && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(meta.lang) ? meta.lang : null;
+  objects.push(`<< /Type /Catalog /Pages 2 0 R${lang ? ` /Lang (${lang})` : ""} >>`);
   objects.push(
     `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`,
   );
@@ -107,13 +127,25 @@ export function buildPdf(
 
   pages.forEach((page, index) => {
     const contentId = pageIds[index]! + 1;
+    const annots = annotationIds[index]!;
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width} ${page.height}] ` +
-        `/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${contentId} 0 R >>`,
+        `/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${contentId} 0 R` +
+        `${annots.length > 0 ? ` /Annots [${annots.map((id) => `${id} 0 R`).join(" ")}]` : ""} >>`,
     );
 
     const stream = page.operators.join("\n");
     objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+
+  safeLinks.forEach((links) => {
+    for (const link of links) {
+      objects.push(
+        `<< /Type /Annot /Subtype /Link /Border [0 0 0] ` +
+          `/Rect [${round(link.x)} ${round(link.y)} ${round(link.x + link.width)} ${round(link.y + link.height)}] ` +
+          `/A << /S /URI /URI (${escapeString(link.uri)}) >> >>`,
+      );
+    }
   });
 
   let file = "%PDF-1.7\n";

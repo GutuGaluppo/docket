@@ -103,7 +103,13 @@ describe("reading a pasted CV", () => {
     );
 
     expect(flattened.personal.fullName.length).toBeLessThanOrEqual(160);
-    expect(() => parseResumeText("x".repeat(50_000))).not.toThrow();
+    for (const filler of ["x", "1 ", "a.", "ab@"]) {
+      const started = performance.now();
+      expect(() => parseResumeText(filler.repeat(50_000))).not.toThrow();
+      // It used to take seconds on a long line with no "@" in it; a linear
+      // parser is far inside this, so the margin is for a loaded machine.
+      expect(performance.now() - started).toBeLessThan(2_000);
+    }
   });
 
   it("returns an empty document for empty text", () => {

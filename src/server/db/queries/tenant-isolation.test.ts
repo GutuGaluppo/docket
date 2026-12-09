@@ -20,7 +20,6 @@ import {
   countAnalysesThisMonth,
   createImport,
   createResume,
-  deleteChange,
   deleteImport,
   deleteResume,
   duplicateResume,
@@ -33,6 +32,8 @@ import {
   getResumeById,
   listChanges,
   listResumes,
+  listChangeHistory,
+  markChangeUndone,
   markResumeUsed,
   recordChange,
   renameResume,
@@ -381,7 +382,7 @@ describe.skipIf(!url)("the CV and its readings", () => {
 
   it("does not let another user read, or undo, an applied change", async () => {
     expect(await getChange(outsiderScope, changeId)).toBeNull();
-    expect(await deleteChange(outsiderScope, changeId)).toBe(false);
+    expect(await markChangeUndone(outsiderScope, changeId)).toBe(false);
     expect(await listChanges(outsiderScope, resumeId)).toEqual([]);
 
     const mine = await listChanges(holderScope, resumeId);
@@ -395,11 +396,21 @@ describe.skipIf(!url)("the CV and its readings", () => {
     const mine = await exportAccount(holderScope);
     expect(mine.cv?.title).toBe("My CV");
     expect(mine.cv?.readings).toHaveLength(1);
+    expect(mine.cv?.provenance).toEqual({});
+    expect(Array.isArray(mine.cv?.versions)).toBe(true);
+    expect(mine.cv?.changeHistory.length).toBeGreaterThanOrEqual(1);
   });
 
   it("lets the owner undo their own change", async () => {
-    expect(await deleteChange(holderScope, changeId)).toBe(true);
+    expect(await markChangeUndone(holderScope, changeId)).toBe(true);
     expect(await getChange(holderScope, changeId)).toBeNull();
+    // Undoing twice must not restore a value twice.
+    expect(await markChangeUndone(holderScope, changeId)).toBe(false);
+    // The row is kept: the history still shows what was applied and taken back.
+    const history = await listChangeHistory(holderScope, resumeId);
+    expect(history.map((h) => h.id)).toContain(changeId);
+    expect(history.find((h) => h.id === changeId)?.undoneAt).toBeInstanceOf(Date);
+    expect(await listChanges(holderScope, resumeId)).toEqual([]);
   });
 });
 
@@ -636,7 +647,10 @@ describe.skipIf(!url)("a library of CVs", () => {
   });
 
   it("clears the editor rather than opening another CV when the active one goes", async () => {
+    // Two spares, because by now the library holds only the tailored CV: with one
+    // left after the delete there would be nothing to choose between.
     const another = await createResume(ownerScope, { title: "Spare CV", content: sampleResume() });
+    await createResume(ownerScope, { title: "Second spare CV", content: sampleResume() });
     await setActiveResume(ownerScope, tailoredId);
 
     expect(await deleteResume(ownerScope, tailoredId)).toBe(true);

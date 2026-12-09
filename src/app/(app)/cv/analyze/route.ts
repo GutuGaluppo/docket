@@ -5,20 +5,16 @@ import { fingerprintJob, fingerprintResume } from "@/lib/tailoring/fingerprint";
 import type { AnalysisStepId } from "@/lib/tailoring/steps";
 import { analyzeSchema } from "@/lib/validation/resume";
 import { getScope } from "@/server/auth/session";
-import { canAnalyzeResume } from "@/server/billing/limits";
+import { getResumeAnalysisLimit, resumeAnalysisLimitMessage } from "@/server/billing/limits";
 import { getEntry } from "@/server/db/queries/applications";
-import {
-  countAnalysesThisMonth,
-  getResumeById,
-  markResumeUsed,
-  saveAnalysis,
-} from "@/server/db/queries/resumes";
+import { getResumeById, markResumeUsed, saveAnalysis } from "@/server/db/queries/resumes";
 import {
   analyze,
   ANALYSIS_PROMPT_VERSION,
   JOB_MATCH_SCORING_VERSION,
 } from "@/server/tailoring/analyze";
 import { isModelConfigured, modelName } from "@/server/tailoring/model";
+import { commitUsage, refundUsage, reserveUsage } from "@/server/usage/ledger";
 
 /**
  * Reading a CV against an advert, reported as it happens.
@@ -83,9 +79,20 @@ export async function POST(request: NextRequest) {
     applicationId = entry.id;
   }
 
-  const used = await countAnalysesThisMonth(scope);
-  const verdict = await canAnalyzeResume(scope, used);
-  if (!verdict.allowed) return Response.json({ error: verdict.reason }, { status: 402 });
+  /**
+   * The place is taken before the model is asked, in one statement the database
+   * serialises, so parallel requests cannot all read the same count and pass.
+   * It is given back if nothing comes of it.
+   */
+  const limit = await getResumeAnalysisLimit(scope);
+  const reserved = await reserveUsage(scope, { operation: "cv_analysis", limit });
+  if (!reserved.ok) {
+    if (reserved.reason === "disabled") {
+      return Response.json({ error: "Reading CVs is paused right now." }, { status: 503 });
+    }
+    return Response.json({ error: resumeAnalysisLimitMessage(limit) }, { status: 402 });
+  }
+  const reservation = reserved.reservation;
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -102,6 +109,7 @@ export async function POST(request: NextRequest) {
         });
 
         if (!result.ok) {
+          await refundUsage(scope, reservation);
           if (result.reason !== "cancelled") {
             write({
               type: "error",
@@ -129,6 +137,9 @@ export async function POST(request: NextRequest) {
         });
 
         await markResumeUsed(scope, resume.id);
+        const modelUsed =
+          result.analysis.source === "model" && isModelConfigured() ? modelName() : "heuristic";
+        await commitUsage(scope, reservation, { model: modelUsed });
 
         write({
           type: "done",
@@ -140,6 +151,9 @@ export async function POST(request: NextRequest) {
       } catch {
         // A dropped connection lands here as well as a real failure. Neither is
         // allowed to carry any part of the CV into a log or an error report.
+        // Nothing was produced, so nothing is charged; a refund that finds the
+        // reservation already settled is a no-op.
+        await refundUsage(scope, reservation).catch(() => false);
         write({ type: "error", error: "We couldn't complete the analysis." });
       } finally {
         controller.close();

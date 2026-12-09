@@ -371,6 +371,14 @@ export const resumes = pgTable(
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     content: jsonb("content").notNull(),
     original: jsonb("original").notNull(),
+    /**
+     * Who vouched for what: the `ProvenanceMap` of `lib/resume/provenance`,
+     * keyed by the addresses the document already carries. Beside the content
+     * rather than inside it, because `resumeSchema` drops fields it does not
+     * know. Empty for every document saved before this existed, which reads as
+     * "extracted, never confirmed".
+     */
+    provenance: jsonb("provenance").notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -490,7 +498,7 @@ export const resumeImports = pgTable(
 
 /**
  * Append-only history of applied changes. Undo reads the previous value from
- * here, and the row is deleted only when the change it describes is undone.
+ * here and marks the row undone rather than deleting it.
  */
 export const resumeChanges = pgTable(
   "resume_changes",
@@ -509,9 +517,228 @@ export const resumeChanges = pgTable(
     target: jsonb("target").notNull(),
     previousValue: text("previous_value").notNull(),
     nextValue: text("next_value").notNull(),
+    /**
+     * Set when the change is undone. The row stays: the history of what was
+     * applied and taken back is part of what a person can see, and a history
+     * that deletes itself when you use Undo is not one.
+     */
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("resume_changes_resume_created_idx").on(t.resumeId, t.createdAt.desc())],
+);
+
+/**
+ * A frozen copy of a CV, as it was at one moment.
+ *
+ * Never updated: a trigger in migration 0008 refuses any UPDATE, so a snapshot
+ * a document was sent from cannot drift afterwards. Deletes are allowed so that
+ * removing a CV or an account takes its snapshots with it — permanent deletion
+ * has to be permanent.
+ *
+ * `baseRevisionId` has no foreign key on purpose. Any referential action on it
+ * would either delete history or rewrite a row the trigger forbids rewriting;
+ * a pointer at a snapshot that cascaded away reads as "base unknown".
+ * `applicationId` goes null rather than taking the snapshot with it.
+ *
+ * `content` is a whole CV: it is never logged and never leaves the owner.
+ */
+export const resumeRevisions = pgTable(
+  "resume_revisions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    resumeId: text("resume_id")
+      .notNull()
+      .references(() => resumes.id, { onDelete: "cascade" }),
+    baseRevisionId: text("base_revision_id"),
+    applicationId: text("application_id").references(() => applications.id, {
+      onDelete: "set null",
+    }),
+    /** `master` is the document itself; `derived` was made for something else. */
+    kind: text("kind").notNull(),
+    content: jsonb("content").notNull(),
+    provenance: jsonb("provenance").notNull().default({}),
+    /** SHA-256 of the canonical content, computed on the server. */
+    contentHash: text("content_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("resume_revisions_resume_created_idx").on(t.userId, t.resumeId, t.createdAt.desc()),
+    index("resume_revisions_hash_idx").on(t.userId, t.contentHash),
+  ],
+);
+
+/**
+ * What each account has asked of the model, counted where it cannot be argued
+ * with.
+ *
+ * `ai_usage_counters` is the gate: one row per account, month and operation,
+ * raised by a single statement that refuses to pass the limit, so two requests
+ * arriving together cannot both take the last place. `ai_usage_ledger` is the
+ * record: one row per reservation, keyed by an idempotency key so a retry is not
+ * a second charge, with no document, advert or answer in it.
+ *
+ * The counter can only err upwards (a crash between its two steps leaves it one
+ * too high, never one too low); reconciling it from the ledger is P5.1.
+ */
+export const aiUsageCounters = pgTable(
+  "ai_usage_counters",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** UTC month, `2026-10`. */
+    period: text("period").notNull(),
+    operation: text("operation").notNull(),
+    used: integer("used").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.period, t.operation] })],
+);
+
+export const aiUsageLedger = pgTable(
+  "ai_usage_ledger",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    operation: text("operation").notNull(),
+    period: text("period").notNull(),
+    /** Unique across the table; minted on the server, never taken from a client. */
+    idempotencyKey: text("idempotency_key").notNull(),
+    /** `reserved` | `committed` | `refunded`. */
+    status: text("status").notNull().default("reserved"),
+    model: text("model"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    /** Estimated cost in micro-dollars (1 USD = 1,000,000). */
+    microUsd: integer("micro_usd"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("ai_usage_ledger_idempotency_idx").on(t.idempotencyKey),
+    index("ai_usage_ledger_user_period_idx").on(t.userId, t.period),
+  ],
+);
+
+/**
+ * Interview practice (P4.2).
+ *
+ * A plan belongs to one application and is tied to the fingerprints of the CV
+ * and the advert it was made from, so it can say when it has gone stale instead
+ * of quietly describing documents that changed. A session is one sitting; its
+ * questions carry the answer key, which is read only by the server and never
+ * sent to a browser. An answer is the person's own words and is private: it
+ * never edits the CV, and it goes with the account when the account goes.
+ */
+export const interviewPlans = pgTable(
+  "interview_plans",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    resumeFingerprint: text("resume_fingerprint").notNull(),
+    jobFingerprint: text("job_fingerprint").notNull(),
+    /** `active` | `stale` | `archived`. */
+    status: text("status").notNull().default("active"),
+    /** Requirement ids and the action chosen for each. No CV text, no advert text. */
+    content: jsonb("content").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("interview_plans_user_app_idx").on(t.userId, t.applicationId, t.createdAt.desc())],
+);
+
+export const interviewSessions = pgTable(
+  "interview_sessions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    planId: text("plan_id")
+      .notNull()
+      .references(() => interviewPlans.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** `quiz` | `mock`. */
+    mode: text("mode").notNull(),
+    /** `not_started` | `in_progress` | `completed` | `expired`. */
+    status: text("status").notNull().default("not_started"),
+    /** A retry of the same request returns this session instead of making another. */
+    idempotencyKey: text("idempotency_key").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("interview_sessions_idem_idx").on(t.userId, t.idempotencyKey),
+    index("interview_sessions_plan_idx").on(t.planId),
+  ],
+);
+
+export const interviewQuestions = pgTable(
+  "interview_questions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => interviewSessions.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    /** `single_select` | `multi_select` | `true_false` | `open`. */
+    kind: text("kind").notNull(),
+    requirementRef: text("requirement_ref"),
+    prompt: text("prompt").notNull(),
+    /** What the browser may see: option ids and labels only. */
+    options: jsonb("options"),
+    /** Server only. Never selected by a query that feeds the browser. */
+    answerKey: jsonb("answer_key"),
+    /** Server only until the question is answered. */
+    explanation: text("explanation"),
+    rubric: jsonb("rubric"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("interview_questions_pos_idx").on(t.sessionId, t.position)],
+);
+
+export const interviewAnswers = pgTable(
+  "interview_answers",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    questionId: text("question_id")
+      .notNull()
+      .references(() => interviewQuestions.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The person's own response: option ids, or their own words. Private. */
+    response: jsonb("response").notNull(),
+    evaluation: jsonb("evaluation"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  // One answer per question: a second submit finds the first instead of adding to it.
+  (t) => [uniqueIndex("interview_answers_question_idx").on(t.questionId)],
 );
 
 /* --------------------------------------------------------------------------- */

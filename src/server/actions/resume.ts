@@ -1,5 +1,6 @@
 "use server";
 
+import { extractedProvenance } from "@/lib/resume/provenance";
 import { revalidatePath } from "next/cache";
 
 import { CV_ANALYSIS_ENABLED, CV_ANALYSIS_UNAVAILABLE } from "@/lib/features";
@@ -20,13 +21,16 @@ import {
   resumeIdSchema,
   saveResumeSchema,
   suggestionStatusSchema,
+  attachResumeSchema,
+  restoreRevisionSchema,
   undoChangeSchema,
 } from "@/lib/validation/resume";
 import { requireScope, UnauthenticatedError } from "@/server/auth/session";
 import {
   confirmImport,
   createResume,
-  deleteChange,
+  markChangeUndone,
+  restoreRevision,
   deleteImport,
   deleteResume,
   duplicateResume,
@@ -38,7 +42,11 @@ import {
   recordChange,
   renameResume,
   replaceResumeDocument,
+  attachRevisionToApplication,
+  createRevision,
+  getResumeProvenance,
   saveResumeContent,
+  saveResumeProvenance,
   setActiveResume,
   updateAnalysisResult,
 } from "@/server/db/queries/resumes";
@@ -304,6 +312,26 @@ export async function confirmResumeImport(input: unknown): Promise<ConfirmImport
   await confirmImport(scope, record.id, resumeId);
   await setActiveResume(scope, resumeId);
 
+  /**
+   * What was just imported is recorded as extracted from this file and vouched
+   * for by nobody, and the document as it stands is frozen as its first
+   * snapshot. A failure here costs the history, not the CV, so it is not allowed
+   * to fail the confirmation the person just made.
+   */
+  const recorded = await saveResumeProvenance(
+    scope,
+    resumeId,
+    extractedProvenance(content, record.id),
+  );
+  if (recorded.ok) {
+    await createRevision(scope, {
+      resumeId,
+      kind: "master",
+      content,
+      provenance: extractedProvenance(content, record.id),
+    });
+  }
+
   revalidatePath("/cv");
   return { ok: true, resume: content };
 }
@@ -414,6 +442,17 @@ export async function applyResumeSuggestion(input: unknown): Promise<ApplyResult
     ),
   };
 
+  // The document as it stands is frozen before a suggestion touches it, so what
+  // the person had can always be restored. A failed snapshot stops the apply:
+  // an unrecoverable change is worse than a refused one.
+  const frozen = await createRevision(scope, {
+    resumeId: resume.id,
+    kind: "master",
+    content: resume.content,
+    provenance: (await getResumeProvenance(scope, resume.id)) ?? {},
+  });
+  if (!frozen.ok) return { ok: false, error: "That change could not be applied safely." };
+
   await Promise.all([
     saveResumeContent(scope, resume.id, applied.resume),
     recordChange(scope, {
@@ -484,10 +523,11 @@ export async function undoResumeChange(input: unknown): Promise<UndoResult> {
     };
   }
 
-  await Promise.all([
-    saveResumeContent(scope, resume.id, reverted),
-    deleteChange(scope, change.id),
-  ]);
+  // Marked first: if two undos race, only the one that marks it writes.
+  if (!(await markChangeUndone(scope, change.id))) {
+    return { ok: false, error: "That change was already undone." };
+  }
+  await saveResumeContent(scope, resume.id, reverted);
 
   const record = parsed.data.analysisId ? await getAnalysis(scope, parsed.data.analysisId) : null;
   if (!record) {
@@ -508,4 +548,68 @@ export async function undoResumeChange(input: unknown): Promise<UndoResult> {
 
   revalidatePath("/cv");
   return { ok: true, resume: reverted, jobMatch };
+}
+
+export type RestoreRevisionResult = { ok: true; resume: Resume } | ResumeError;
+
+/**
+ * Puts a snapshot back as the working document. Only ever the person's own
+ * click: nothing generated can reach this, and the document as it stands is
+ * frozen first so the restore can itself be undone by restoring that snapshot.
+ */
+export async function restoreResumeRevision(input: unknown): Promise<RestoreRevisionResult> {
+  const scope = await scopeOrError();
+  if (isError(scope)) return scope;
+
+  const parsed = restoreRevisionSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That version could not be restored." };
+
+  const restored = await restoreRevision(scope, parsed.data.revisionId);
+  if (!restored.ok) {
+    return {
+      ok: false,
+      error:
+        restored.reason === "snapshot_failed"
+          ? "The current CV could not be saved first, so nothing was restored."
+          : "That version was not found.",
+    };
+  }
+
+  revalidatePath("/cv");
+  return { ok: true, resume: restored.content };
+}
+
+export type AttachResumeResult = { ok: true; created: boolean } | ResumeError;
+
+/**
+ * Records the CV as it is now as the version used for one application. A
+ * snapshot, never a change: the working document is untouched, and asking twice
+ * with nothing changed records nothing twice.
+ */
+export async function attachResumeToApplication(input: unknown): Promise<AttachResumeResult> {
+  const scope = await scopeOrError();
+  if (isError(scope)) return scope;
+
+  const parsed = attachResumeSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That application could not be found." };
+
+  const resume = await getResume(scope);
+  if (!resume) return { ok: false, error: "There is no CV to record yet." };
+
+  const result = await attachRevisionToApplication(scope, {
+    resumeId: resume.id,
+    applicationId: parsed.data.applicationId,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.reason === "application_not_found"
+          ? "That application could not be found."
+          : "That version of the CV could not be recorded.",
+    };
+  }
+
+  revalidatePath(`/applications/${parsed.data.applicationId}`);
+  return { ok: true, created: result.created };
 }

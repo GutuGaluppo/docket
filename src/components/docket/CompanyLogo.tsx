@@ -22,7 +22,16 @@ import { logoSources, probableDomain } from "@/lib/company/domain";
  * A guessed domain that only produced a favicon stays unlinked; sending
  * someone to a squatted address would be worse than showing no link.
  */
-export function CompanyLogo({ company, website }: { company: string; website?: string | null }) {
+export function CompanyLogo({
+  company,
+  website,
+  link = true,
+}: {
+  company: string;
+  website?: string | null;
+  /** Pass false where the mark sits inside another link: an <a> cannot nest. */
+  link?: boolean;
+}) {
   const domain = website || probableDomain(company);
   const sources = logoSources(domain);
 
@@ -41,7 +50,7 @@ export function CompanyLogo({ company, website }: { company: string; website?: s
 
   const initial = (company.trim()[0] ?? "?").toUpperCase();
   const source = mounted ? sources[index] : undefined;
-  const canLink = Boolean(domain) && (Boolean(website) || (index === 0 && loaded));
+  const canLink = link && Boolean(domain) && (Boolean(website) || (index === 0 && loaded));
 
   const mark = source ? (
     // eslint-disable-next-line @next/next/no-img-element -- third-party logo hosts, 28px, nothing to optimise

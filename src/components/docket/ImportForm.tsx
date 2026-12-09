@@ -63,6 +63,12 @@ export function ImportForm() {
                 {result.imported} {result.imported === 1 ? "entry" : "entries"} stamped into your
                 docket.
               </p>
+              {result.cvImported && (
+                <p className="mt-2 text-muted">
+                  The CV in the file was added to Your CVs as a new document. Nothing in it is
+                  confirmed yet.
+                </p>
+              )}
               {result.skipped.length > 0 && (
                 <ul className="mt-2 list-none text-muted">
                   {result.skipped.map((skip) => (

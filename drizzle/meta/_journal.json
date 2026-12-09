@@ -57,6 +57,34 @@
       "when": 1788431672229,
       "tag": "0007_boring_vivisector",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793354348184,
+      "tag": "0008_little_fat_cobra",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793357222853,
+      "tag": "0009_productive_whistler",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793357380480,
+      "tag": "0010_tidy_red_hulk",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793358123525,
+      "tag": "0011_watery_sabra",
+      "breakpoints": true
     }
   ]
 }
