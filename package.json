@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:db": "bash scripts/test-db.sh",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.6",
+    "@next/eslint-plugin-next": "15.5.23",
     "@playwright/test": "1.62.1",
     "@tailwindcss/postcss": "4.3.3",
     "@types/d3-geo": "^3.1.1",
@@ -58,6 +60,7 @@
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.5",
     "eslint-config-next": "15.5.23",
+    "eslint-plugin-react-hooks": "5.2.0",
     "pg": "^8.23.0",
     "prettier": "3.9.6",
     "tailwindcss": "4.3.3",

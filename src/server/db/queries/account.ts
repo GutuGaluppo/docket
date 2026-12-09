@@ -8,6 +8,11 @@ import {
   applicationTags,
   resumeAnalyses,
   resumeImports,
+  interviewAnswers,
+  interviewQuestions,
+  interviewSessions,
+  resumeChanges,
+  resumeRevisions,
   resumes,
   stages,
   statusEvents,
@@ -41,6 +46,25 @@ export type AccountExport = {
    * on an account that never opened the section — a key that is always there
    * suggests the product holds a CV for everyone, and it does not.
    */
+  /**
+   * Interview practice: every sitting, its questions, and the person's own
+   * answers with how they were marked. The answer key is not included, because
+   * it belongs to the question and not to the person.
+   */
+  practice?: Array<{
+    mode: string;
+    status: string;
+    startedAt: string | null;
+    completedAt: string | null;
+    questions: Array<{
+      position: number;
+      prompt: string;
+      options: unknown;
+      response: unknown;
+      evaluation: unknown;
+      submittedAt: string | null;
+    }>;
+  }>;
   cv?: {
     title: string;
     /** The document as it currently reads. */
@@ -48,6 +72,28 @@ export type AccountExport = {
     /** The document as it arrived, before any recommendation was applied. */
     original: unknown;
     updatedAt: string;
+    /**
+     * Who vouched for what: records keyed by the address of each claim in
+     * `content`. A claim without a record was read from a file or typed and has
+     * not been confirmed by the person.
+     */
+    provenance: unknown;
+    /** Snapshots of the CV, including the ones recorded against an application. */
+    versions: Array<{
+      id: string;
+      kind: string;
+      applicationId: string | null;
+      createdAt: string;
+      content: unknown;
+    }>;
+    /** Every change applied, including the ones taken back. */
+    changeHistory: Array<{
+      targetId: string;
+      previousValue: string;
+      nextValue: string;
+      appliedAt: string;
+      undoneAt: string | null;
+    }>;
     readings: Array<{
       analyzedAt: string;
       jobDescription: string;
@@ -122,6 +168,7 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
       title: resumes.title,
       content: resumes.content,
       original: resumes.original,
+      provenance: resumes.provenance,
       updatedAt: resumes.updatedAt,
       id: resumes.id,
     })
@@ -142,6 +189,34 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
         .orderBy(asc(resumeAnalyses.createdAt))
     : [];
 
+  const versions = cv
+    ? await db
+        .select({
+          id: resumeRevisions.id,
+          kind: resumeRevisions.kind,
+          applicationId: resumeRevisions.applicationId,
+          createdAt: resumeRevisions.createdAt,
+          content: resumeRevisions.content,
+        })
+        .from(resumeRevisions)
+        .where(scope.owned(resumeRevisions.userId, eq(resumeRevisions.resumeId, cv.id)))
+        .orderBy(asc(resumeRevisions.createdAt))
+    : [];
+
+  const changes = cv
+    ? await db
+        .select({
+          targetId: resumeChanges.targetId,
+          previousValue: resumeChanges.previousValue,
+          nextValue: resumeChanges.nextValue,
+          appliedAt: resumeChanges.createdAt,
+          undoneAt: resumeChanges.undoneAt,
+        })
+        .from(resumeChanges)
+        .where(scope.owned(resumeChanges.userId, eq(resumeChanges.resumeId, cv.id)))
+        .orderBy(asc(resumeChanges.createdAt))
+    : [];
+
   const imports = cv
     ? await db
         .select({
@@ -153,6 +228,52 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
         .where(scope.owned(resumeImports.userId))
         .orderBy(asc(resumeImports.createdAt))
     : [];
+
+  const sessions = await db
+    .select({
+      id: interviewSessions.id,
+      mode: interviewSessions.mode,
+      status: interviewSessions.status,
+      startedAt: interviewSessions.startedAt,
+      completedAt: interviewSessions.completedAt,
+    })
+    .from(interviewSessions)
+    .where(scope.owned(interviewSessions.userId))
+    .orderBy(asc(interviewSessions.createdAt));
+
+  const practiceRows = sessions.length
+    ? await db
+        .select({
+          sessionId: interviewQuestions.sessionId,
+          position: interviewQuestions.position,
+          prompt: interviewQuestions.prompt,
+          options: interviewQuestions.options,
+          response: interviewAnswers.response,
+          evaluation: interviewAnswers.evaluation,
+          submittedAt: interviewAnswers.submittedAt,
+        })
+        .from(interviewQuestions)
+        .leftJoin(interviewAnswers, eq(interviewAnswers.questionId, interviewQuestions.id))
+        .where(scope.owned(interviewQuestions.userId))
+        .orderBy(asc(interviewQuestions.sessionId), asc(interviewQuestions.position))
+    : [];
+
+  const practice = sessions.map((session) => ({
+    mode: session.mode,
+    status: session.status,
+    startedAt: session.startedAt?.toISOString() ?? null,
+    completedAt: session.completedAt?.toISOString() ?? null,
+    questions: practiceRows
+      .filter((row) => row.sessionId === session.id)
+      .map((row) => ({
+        position: row.position,
+        prompt: row.prompt,
+        options: row.options,
+        response: row.response ?? null,
+        evaluation: row.evaluation ?? null,
+        submittedAt: row.submittedAt?.toISOString() ?? null,
+      })),
+  }));
 
   return {
     exportedAt: new Date().toISOString(),
@@ -169,6 +290,7 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
       history: row.history ?? [],
       tags: row.tags ?? [],
     })),
+    ...(practice.length > 0 ? { practice } : {}),
     ...(cv
       ? {
           cv: {
@@ -176,6 +298,16 @@ export async function exportAccount(scope: Scope): Promise<AccountExport> {
             content: cv.content,
             original: cv.original,
             updatedAt: cv.updatedAt.toISOString(),
+            provenance: cv.provenance,
+            versions: versions.map((version) => ({
+              ...version,
+              createdAt: version.createdAt.toISOString(),
+            })),
+            changeHistory: changes.map((change) => ({
+              ...change,
+              appliedAt: change.appliedAt.toISOString(),
+              undoneAt: change.undoneAt?.toISOString() ?? null,
+            })),
             readings: readings.map((reading) => ({
               analyzedAt: reading.analyzedAt.toISOString(),
               jobDescription: reading.jobDescription,

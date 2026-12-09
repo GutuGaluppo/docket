@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { matchLabel } from "@/lib/tailoring/score";
+import { assessRequirements, summarize } from "@/lib/tailoring/verdicts";
 
 import { AnalysisStepList } from "./AnalysisStepList";
 import { useTailoring } from "./TailoringProvider";
@@ -56,7 +56,16 @@ export function AnalysisProgress({
   }, [state.status, finished]);
 
   const close = () => dialogRef.current?.close();
-  const score = state.jobMatch?.overallScore ?? null;
+  const summary = state.analysis
+    ? summarize(
+        assessRequirements({
+          analysis: state.analysis.jobAnalysis,
+          coverage: state.analysis.coverage,
+          resume: state.resume,
+          provenance: {},
+        }),
+      )
+    : null;
   const pending = state.suggestions.filter((suggestion) => suggestion.status === "pending").length;
 
   return (
@@ -99,9 +108,9 @@ export function AnalysisProgress({
           </p>
         )}
 
-        {!running && !failed && score !== null && (
+        {!running && !failed && summary !== null && (
           <p className="cv-progress-result">
-            <b>{score}%</b> <span className="text-muted">{matchLabel(score)}</span>
+            <span>{summary}</span>
             <span className="cv-progress-count">
               {pending === 1 ? "1 recommendation" : `${pending} recommendations`}
             </span>
@@ -127,7 +136,7 @@ export function AnalysisProgress({
               </button>
               <button
                 type="button"
-                className="btn"
+                className="act act--solid"
                 onClick={() => runAnalysis()}
                 suppressHydrationWarning
               >
@@ -140,7 +149,7 @@ export function AnalysisProgress({
             <button
               ref={doneRef}
               type="button"
-              className="btn"
+              className="act act--solid"
               onClick={close}
               suppressHydrationWarning
             >

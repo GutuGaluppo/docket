@@ -105,7 +105,7 @@ export function ResumeLibrary({
         <footer className="cv-dialog-foot">
           <button
             type="button"
-            className="btn"
+            className="act act--solid"
             onClick={() => {
               dialogRef.current?.close();
               onAdd();
@@ -190,7 +190,6 @@ function ResumeLibraryItem({
               {entry.latest.company
                 ? `${entry.latest.position ?? "a role"} at ${entry.latest.company}`
                 : "a pasted advert"}
-              {entry.latest.score !== null && ` · ${entry.latest.score}%`}
             </>
           )}
         </p>
@@ -205,7 +204,7 @@ function ResumeLibraryItem({
       <div className="cv-library-actions">
         <button
           type="button"
-          className="btn btn-quiet"
+          className="act"
           disabled={busy || entry.active}
           onClick={use}
           suppressHydrationWarning

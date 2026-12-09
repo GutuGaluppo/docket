@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { SectionHeader } from "@/components/SectionHeader";
 import { CvSkeleton } from "@/components/Skeleton";
 import { CvWorkspace } from "@/components/tailoring/CvWorkspace";
 import { CV_ANALYSIS_ENABLED } from "@/lib/features";
@@ -27,7 +26,7 @@ export const metadata: Metadata = { title: "CV" };
  * Everything on this screen is behind a single boundary rather than several,
  * because the parts do not stand up alone: a Job Match with no document under
  * it and no recommendations beside it is a number floating on a page. The
- * heading and its explanation are printed immediately, and the workspace
+ * heading lives in the topbar and prints immediately, and the workspace
  * arrives when the database has answered.
  */
 async function loadWorkspace() {
@@ -114,7 +113,11 @@ async function Workspace({ data }: { data: ReturnType<typeof loadWorkspace> }) {
         analysis: usable?.analysis ?? null,
         history: loaded.history ?? [],
         modelConfigured: isModelConfigured(),
-        stale: Boolean(usable) && freshness !== "current",
+        // Only a changed advert needs a new reading. A CV edited since, or a
+        // figure computed under older arithmetic, is brought up to date on the
+        // spot from the reading that is already stored.
+        stale: Boolean(usable) && freshness === "stale-job",
+        rescore: Boolean(usable) && (freshness === "stale-resume" || freshness === "stale-scoring"),
       }}
       library={library}
       sources={sources}
@@ -132,7 +135,6 @@ export default function CvPage() {
 
   return (
     <>
-      <SectionHeader section="cv" />
       <Suspense fallback={<CvSkeleton />}>
         <Workspace data={data} />
       </Suspense>

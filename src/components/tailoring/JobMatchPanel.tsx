@@ -1,12 +1,10 @@
 "use client";
 
-import {
-  DIMENSION_HINTS,
-  DIMENSION_LABELS,
-  DIMENSION_ORDER,
-  matchLabel,
-} from "@/lib/tailoring/score";
+import { useMemo } from "react";
+
+import { DIMENSION_HINTS, DIMENSION_LABELS, DIMENSION_ORDER } from "@/lib/tailoring/score";
 import type { JobMatchExplanation } from "@/lib/tailoring/types";
+import { assessRequirements, summarize, tallyVerdicts } from "@/lib/tailoring/verdicts";
 
 import { useTailoring } from "./TailoringProvider";
 
@@ -23,58 +21,77 @@ import { useTailoring } from "./TailoringProvider";
  * describes a CV three edits ago is worse than no figure, so a document edited
  * since the last reading says "changed since" and offers to read it again.
  */
-export function JobMatchPanel() {
+export function JobMatchPanel({ jobLabel }: { jobLabel?: string }) {
   const { state, runAnalysis, modelConfigured } = useTailoring();
-  const { jobMatch, status, lastDelta } = state;
+  const { jobMatch, status } = state;
 
-  const pending = state.suggestions.filter((suggestion) => suggestion.status === "pending").length;
-  const score = jobMatch?.overallScore ?? null;
+  const shown = jobMatch !== null && status !== "idle";
+
+  // Verdicts, not a figure: what the advert asks for and whether the CV says it.
+  // Provenance is not loaded on the client, so no line is marked as confirmed
+  // here; the application page, which reads it on the server, does that.
+  const assessed = useMemo(
+    () =>
+      state.analysis
+        ? assessRequirements({
+            analysis: state.analysis.jobAnalysis,
+            coverage: state.analysis.coverage,
+            resume: state.resume,
+            provenance: {},
+          })
+        : [],
+    [state.analysis, state.resume],
+  );
+  const tally = tallyVerdicts(assessed);
 
   return (
-    <section className="cv-match" aria-labelledby="job-match-heading">
-      <div className="cv-match-figure">
-        <h2 id="job-match-heading" className="eyebrow text-stamp">
-          Job Match
-        </h2>
-        <p className="cv-match-score">
-          {score === null || status === "idle" ? "—" : `${score}%`}
-          {lastDelta !== null && lastDelta !== 0 && status !== "idle" && (
-            <span
-              className="cv-match-delta"
-              data-direction={lastDelta > 0 ? "up" : "down"}
-              aria-label={`${lastDelta > 0 ? "up" : "down"} ${Math.abs(lastDelta)} points since the last change`}
-            >
-              {lastDelta > 0 ? "↑" : "↓"} {lastDelta > 0 ? "+" : ""}
-              {lastDelta}
-            </span>
+    <section className="tl-card cv-match" aria-labelledby="job-match-heading">
+      <div className="tl-score">
+        <div className="tl-score-body">
+          <h2 id="job-match-heading" className="tl-card-title">
+            What the advert asks for
+          </h2>
+          <p className="tl-score-band">{shown ? summarize(assessed) : "Not read yet"}</p>
+          {jobLabel && <p className="tl-score-job">{jobLabel}</p>}
+          {shown && tally.total > 0 && (
+            <ul className="tl-verdict-tally">
+              <li>{tally.evidenced} evidenced</li>
+              <li>{tally.partially_evidenced} partly</li>
+              <li>{tally.not_evidenced} not evidenced</li>
+              <li>{tally.uncertain} unclear</li>
+            </ul>
           )}
-        </p>
-        <p className="cv-match-band">{score === null ? "Not read yet" : matchLabel(score)}</p>
-        <p className="cv-match-caveat">
-          An estimate of how closely this CV answers this advert. It is not an ATS score and not a
-          prediction — no two systems read a CV the same way.
-        </p>
+        </div>
       </div>
 
-      <div className="cv-match-bars">
-        {DIMENSION_ORDER.map((dimension) => {
-          const value = jobMatch?.[dimension] ?? null;
-          return (
-            <div key={dimension} className="cv-bar" title={DIMENSION_HINTS[dimension]}>
-              <span className="cv-bar-label">{DIMENSION_LABELS[dimension]}</span>
-              <span className="cv-bar-track" aria-hidden="true">
-                <span className="cv-bar-fill" style={{ width: `${value ?? 0}%` }} />
-              </span>
-              <span className="cv-bar-value">
-                {value === null ? "—" : `${value}%`}
-                {value === null && (
-                  <span className="sr-only">, nothing in the advert to measure</span>
-                )}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      {status !== "idle" && (
+        <details className="cv-why-figure">
+          <summary>Document coverage index (internal)</summary>
+          <p className="cv-match-caveat">
+            A working figure of {jobMatch?.overallScore ?? 0} out of 100 for how much of the advert
+            the document covers. It is not a chance of an answer, an interview or an offer.
+          </p>
+          <div className="cv-match-bars">
+            {DIMENSION_ORDER.map((dimension) => {
+              const value = jobMatch?.[dimension] ?? null;
+              return (
+                <div key={dimension} className="cv-bar" title={DIMENSION_HINTS[dimension]}>
+                  <span className="cv-bar-label">{DIMENSION_LABELS[dimension]}</span>
+                  <span className="cv-bar-track" aria-hidden="true">
+                    <span className="cv-bar-fill" style={{ width: `${value ?? 0}%` }} />
+                  </span>
+                  <span className="cv-bar-value">
+                    {value === null ? "—" : `${value}%`}
+                    {value === null && (
+                      <span className="sr-only">, nothing in the advert to measure</span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      )}
 
       <div className="cv-match-status" aria-live="polite">
         {status === "analyzing" && (
@@ -82,31 +99,25 @@ export function JobMatchPanel() {
         )}
 
         {status === "ready" && (
-          <p className="cv-status-line">
-            {pending === 1 ? "1 recommendation" : `${pending} recommendations`} to review
-            {state.analysis?.source === "heuristic" && (
-              <>
-                {" · "}
-                <span className="text-muted">
-                  {modelConfigured
-                    ? "written without the model this time"
-                    : "structural reading only — no model is configured"}
-                </span>
-              </>
-            )}
+          <p className="cv-status-line text-muted">
+            Updates as you edit.
+            {state.analysis?.source === "heuristic" &&
+              (modelConfigured
+                ? " Written without the model this time."
+                : " Structural reading only — no model is configured.")}
           </p>
         )}
 
         {status === "stale" && (
           <p className="cv-status-line">
-            <span className="cv-flagged">CV changed since the last reading.</span>{" "}
+            <span className="cv-flagged">The advert changed since this reading.</span>{" "}
             <button
               type="button"
               className="link-quiet"
               onClick={runAnalysis}
               suppressHydrationWarning
             >
-              Recalculate Job Match
+              Tailor to the new advert
             </button>
           </p>
         )}
@@ -127,12 +138,17 @@ export function JobMatchPanel() {
 
         {status === "idle" && (
           <p className="cv-status-line text-muted">
-            Add a job description to see how well this CV matches the role.
+            Choose an advert and press Tailor to see how well this CV answers it.
           </p>
         )}
       </div>
 
       {state.analysis && <WhyThisFigure explanation={state.analysis.explanation} />}
+
+      <p className="cv-match-caveat">
+        A comparison of two documents. It is not an ATS score, and it says nothing about how an
+        employer will respond.
+      </p>
     </section>
   );
 }

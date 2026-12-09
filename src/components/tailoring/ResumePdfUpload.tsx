@@ -177,7 +177,7 @@ export function ResumePdfUpload({ onImported }: { onImported: (payload: ImportPa
       <div className="cv-upload-actions" aria-live="polite">
         <button
           type="button"
-          className="btn"
+          className="act act--solid"
           disabled={!file || busy}
           onClick={send}
           suppressHydrationWarning

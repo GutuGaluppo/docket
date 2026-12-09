@@ -115,6 +115,26 @@ function NavItem({ item, current }: { item: Item; current: boolean }) {
 const RAIL_KEY = "docket:rail";
 
 /**
+ * A 14" notebook shows 1512 CSS pixels at its default scaling, and the CV's
+ * three columns do not fit beside a full sidebar there. At that width or less
+ * the rail is the starting state; a choice made with the toggle is remembered
+ * and wins over it.
+ */
+const COMPACT_QUERY = "(max-width: 1512px)";
+
+/**
+ * What a section says in the bar instead of in a heading of its own. The CV is
+ * worked in with every pixel of height spoken for, so its eyebrow and
+ * explanation live up here rather than above the toolbar.
+ */
+const BAR_NOTES: Record<string, { eyebrow: string; note: string }> = {
+  "/cv": {
+    eyebrow: "Preparation",
+    note: "One CV, read against one advert. Nothing changes without your approval.",
+  },
+};
+
+/**
  * How far the page has to travel before the heading is considered gone.
  *
  * Measured against the heading's own height rather than a fixed number of
@@ -124,6 +144,12 @@ const RAIL_KEY = "docket:rail";
  * nothing.
  */
 const SCROLL_THRESHOLD = 96;
+
+/**
+ * Sections that are worked in rather than read: the board's columns and the CV
+ * with a panel either side of it both need every pixel the shell can give.
+ */
+const WIDE = ["/board", "/cv"];
 
 export function AppShell({
   email,
@@ -146,7 +172,14 @@ export function AppShell({
   // wide sidebar first means the collapsed state never flashes as a layout jump
   // on the pages that matter most — it settles before paint on a warm load.
   useEffect(() => {
-    setRail(window.localStorage.getItem(RAIL_KEY) === "1");
+    const query = window.matchMedia(COMPACT_QUERY);
+    const apply = () => {
+      const stored = window.localStorage.getItem(RAIL_KEY);
+      setRail(stored === null ? query.matches : stored === "1");
+    };
+    apply();
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
   }, []);
 
   // A drawer that survives the navigation it started is a drawer in the way.
@@ -201,9 +234,6 @@ export function AppShell({
         <aside className="sidebar" data-open={open ? "true" : undefined} aria-label="Sections">
           <div className="sidebar-head">
             <Link href="/docket" className="wordmark">
-              <span aria-hidden="true" className="wordmark-mark">
-                №
-              </span>
               <span className="nav-label">Docket</span>
             </Link>
             <button
@@ -267,7 +297,7 @@ export function AppShell({
               <SectionIcon name="menu" />
             </button>
 
-            <TopbarTitles section={section} />
+            <TopbarTitles section={section} bar={current ? BAR_NOTES[current.href] : undefined} />
 
             <div className="topbar-tools">
               <button
@@ -295,7 +325,7 @@ export function AppShell({
               cheaper to read than noticing the words changed. */}
           <main
             key={pathname}
-            className={`content page-enter${pathname.startsWith("/board") ? " content-wide" : ""}`}
+            className={`content page-enter${WIDE.some((prefix) => pathname.startsWith(prefix)) ? " content-wide" : ""}`}
           >
             {children}
           </main>
@@ -313,8 +343,24 @@ export function AppShell({
  * reader — what changes is which one is opaque. Swapping the text itself would
  * make the bar announce a new heading on every scroll, which is noise.
  */
-function TopbarTitles({ section }: { section: string }) {
+function TopbarTitles({
+  section,
+  bar,
+}: {
+  section: string;
+  bar?: { eyebrow: string; note: string };
+}) {
   const title = usePageTitle();
+
+  if (bar) {
+    return (
+      <div className="topbar-heading">
+        <span className="topbar-eyebrow">{bar.eyebrow}</span>
+        <h1 className="topbar-heading-title">{section}</h1>
+        <span className="topbar-note">{bar.note}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="topbar-titles">

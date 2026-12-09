@@ -99,7 +99,7 @@ export function DeleteResumeDialog({ entry, onDone }: { entry: LibraryEntry; onD
           </button>
           <button
             type="button"
-            className="btn cv-danger"
+            className="act act--danger"
             disabled={busy}
             onClick={remove}
             suppressHydrationWarning
@@ -185,7 +185,7 @@ export function ResumeNameDialog({
           </button>
           <button
             type="button"
-            className="btn"
+            className="act act--solid"
             disabled={busy || !title.trim()}
             onClick={submit}
             suppressHydrationWarning
@@ -249,7 +249,7 @@ export function UnsavedSwitchDialog({
           </button>
           <button
             type="button"
-            className="btn btn-quiet"
+            className="act"
             disabled={busy}
             onClick={() => switchTo(false)}
             suppressHydrationWarning
@@ -258,7 +258,7 @@ export function UnsavedSwitchDialog({
           </button>
           <button
             type="button"
-            className="btn"
+            className="act act--solid"
             disabled={busy}
             onClick={() => switchTo(true)}
             suppressHydrationWarning

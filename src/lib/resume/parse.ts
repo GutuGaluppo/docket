@@ -71,8 +71,10 @@ const BULLET = /^[-•*·–—▪]\s+|^\d+[.)]\s+/;
  * editable the moment it is on screen.
  */
 const clamp = (value: string, max: number) => value.trim().slice(0, max);
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/;
-const PHONE = /(\+?\d[\d\s().-]{7,}\d)/;
+// Bounded on purpose: an unbounded run before the "@" is rescanned from every
+// start position, which is quadratic on a long line with no "@" in it.
+const EMAIL = /[\w.+-]{1,64}@[\w-]{1,63}\.[\w.]{1,63}/;
+const PHONE = /(\+?\d[\d\s().-]{7,20}\d)/;
 const STILL_THERE = /^(present|current|now|hoje|atual|today|ongoing)$/i;
 
 const DATE_RANGE =

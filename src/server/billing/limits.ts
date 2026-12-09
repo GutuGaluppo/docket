@@ -165,3 +165,32 @@ export async function canAnalyzeResume(scope: Scope, used: number): Promise<Limi
         : `That is ${max} CV readings this month, which is what the plan includes. The count resets on the first.`,
   };
 }
+
+/**
+ * How many CV readings the account's plan includes per month, as a number the
+ * usage ledger can enforce. `Infinity` is no cap. With billing off there is no
+ * cap either, which is the same answer `canAnalyzeResume` gives.
+ */
+export async function getResumeAnalysisLimit(scope: Scope): Promise<number> {
+  if (!BILLING_ENABLED) return Infinity;
+  const plan = await getPlan(scope);
+  return LIMITS[plan].resumeAnalyses;
+}
+
+/** The sentence for a reservation that was refused. */
+export function resumeAnalysisLimitMessage(limit: number): string {
+  return limit === 0
+    ? "Tailoring a CV to a job is a Pro feature."
+    : `That is ${limit} CV readings this month, which is what the plan includes. The count resets on the first.`;
+}
+
+/**
+ * How many quizzes one account may generate per month.
+ *
+ * Provisional and the same for every plan: pricing and entitlements are not
+ * decided (ADR-003), so this is a spending ceiling rather than a product tier.
+ * Each generation is one model call over five short topics, and the ceiling
+ * keeps an account from running that call in a loop. Changing it is the whole of
+ * moving the feature to a plan.
+ */
+export const QUIZ_GENERATIONS_PER_MONTH = 3;
