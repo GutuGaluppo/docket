@@ -3212,6 +3212,46 @@
     border-color: var(--accent);
     background: var(--accent-wash);
   }
+  .board-picker {
+    display: none;
+  }
+  .board-row {
+    min-width: max-content;
+  }
+  .board-add {
+    width: 220px;
+  }
+  @media (max-width: 899px) {
+    .board-picker {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .board-picker .act {
+      justify-content: center;
+      padding: 0 8px;
+      font-size: 13px;
+    }
+    .board-picker .act[aria-pressed="true"] {
+      border-color: var(--text);
+      background: var(--text);
+      color: var(--ground);
+    }
+    .board-row {
+      min-width: 0;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .board-column {
+      width: 100%;
+    }
+    .board-column:not([data-active]) {
+      display: none;
+    }
+    .board-add {
+      width: 100%;
+    }
+  }
   .board-column-head {
     display: flex;
     flex-direction: column;
